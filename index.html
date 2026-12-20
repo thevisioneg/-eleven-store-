@@ -521,36 +521,70 @@ applyLang();
  renderAll();route();applyLang();
  setTimeout(()=>$('#loader').classList.add('off'),Math.max(0,2700-performance.now()));
 })();
-</script>
-  <script>
+<script>
 (function () {
-  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
-  function relabel() {
-    document.querySelectorAll("label,button,input,textarea").forEach(function (el) {
-      if (el.placeholder && /message/i.test(el.placeholder)) el.placeholder = el.placeholder.replace(/message/gi, "REQUEST");
+  var EXEC = "https://google.com";
+  function enhanceForm(form) {
+    if (!form || form.closest("#admin") || form.dataset.elvReady) return;
+    form.dataset.elvReady = "1";
+    var btn = form.querySelector("button[type='submit'],button");
+    form.querySelectorAll("label,button,input,textarea").forEach(function (el) {
+      if (el.placeholder && /message/i.test(el.placeholder)) el.placeholder = "REQUEST";
       if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA" && el.children.length === 0) {
         if (/send\s+message/i.test(el.textContent)) el.textContent = "SEND REQUEST";
         else if (/^\s*message\s*$/i.test(el.textContent)) el.textContent = "REQUEST";
       }
     });
+    var st = "width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;box-sizing:border-box;font-family:inherit;";
+    var box = document.createElement("div");
+    box.innerHTML =
+      '<input name="elv_name" required placeholder="Full Name" style="' + st + '">' +
+      '<input name="elv_phone" required placeholder="Phone Number" style="' + st + '">' +
+      '<input name="elv_email" type="email" placeholder="Email" style="' + st + '">' +
+      '<input name="elv_address" required placeholder="Address" style="' + st + '">' +
+      '<input name="elv_postal" placeholder="Postal Code" style="' + st + '">' +
+      '<select name="elv_pay" style="' + st + '">' +
+        '<option value="Cash on Delivery">Cash on Delivery</option>' +
+        '<option value="InstaPay (01001457107 - ريم)">InstaPay — 01001457107 (ريم)</option>' +
+        '<option value="Wallet (01001457107 - ريم)">Wallet — 01001457107 (ريم)</option>' +
+      '</select>' +
+      '<div class="elv-note" style="display:none;font-size:13px;padding:8px;background:#f5f5f5;margin:4px 0;">حوّل على <b>01001457107</b> (ريم) عبر InstaPay أو المحفظة.</div>';
+    form.querySelectorAll("input").forEach(function (inp) { inp.style.display = "none"; inp.required = false; });
+    form.insertBefore(box, btn || form.firstChild);
+    var sel = box.querySelector("select");
+    var note = box.querySelector(".elv-note");
+    sel.addEventListener("change", function () { note.style.display = /01001457107/.test(sel.value) ? "block" : "none"; });
   }
-  relabel();
-  new MutationObserver(relabel).observe(document.body, { childList: true, subtree: true });
+  function scan() { document.querySelectorAll("form").forEach(enhanceForm); }
+  scan();
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("submit", function (e) {
     var f = e.target;
-    if (!f || f.closest("#admin")) return;
-    var vals = Array.prototype.map.call(f.querySelectorAll("input,textarea"), function (x) { return (x.value || "").trim(); });
-    var email = vals.find(function (v) { return /@/.test(v); }) || "";
-    var payload = {
-      Date: new Date().toLocaleString("en-US"),
-      Name: vals[0] || "",
-      Phone: vals[1] || "",
-      Product: "Order Request",
-      Details: (email ? email + " | " : "") + (vals[2] || ""),
-      Total: "",
-      email: email
-    };
-    fetch(EXEC, { method: "POST", mode: "no-cors", body: JSON.stringify(payload) });
+    if (!f || !f.dataset.elvReady) return;
+    var g = function (n) { var el = f.querySelector("[name='" + n + "']"); return el ? el.value.trim() : ""; };
+    var ta = f.querySelector("textarea");
+    var req = ta ? ta.value.trim() : "";
+    var email = g("elv_email");
+    var details = [
+      "ELV-" + Math.floor(100000 + Math.random() * 900000),
+      g("elv_pay"),
+      email,
+      g("elv_address") + (g("elv_postal") ? " (" + g("elv_postal") + ")" : ""),
+      req
+    ].filter(Boolean).join(" | ");
+    fetch(EXEC, {
+      method: "POST",
+      mode: "no-cors",
+      body: JSON.stringify({
+        Date: new Date().toLocaleString("en-US"),
+        Name: g("elv_name"),
+        Phone: g("elv_phone"),
+        Product: "Order Request",
+        Details: details,
+        Total: "",
+        email: email
+      })
+    });
   }, true);
 })();
 </script>
