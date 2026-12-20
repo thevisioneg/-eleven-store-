@@ -663,6 +663,30 @@ window.addEventListener("load", function () {
   setInterval(loadSheetOrders, 4000);
   loadSheetOrders();
 });
+    function addWaToOrderCards() {
+    if (location.hash !== "#admin") return;
+    document.querySelectorAll("button").forEach(function (btn) {
+      if (btn.textContent.trim() !== "Delete") return;
+      var card = btn.parentElement;
+      if (!card || card.querySelector(".elv-wa-card")) return;
+      var txt = card.innerText || "";
+      var pm = txt.match(/Phone:\s*([+\d][\d\s-]{6,})/i);
+      if (!pm) return;
+      var digits = pm[1].replace(/\D/g, "");
+      if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
+      var codeMatch = txt.match(/#E\d+/);
+      var msg = encodeURIComponent("Hello, regarding your ELEVEN order " + (codeMatch ? codeMatch[0] : "") + ":");
+      var a = document.createElement("a");
+      a.className = "elv-wa-card";
+      a.href = "https://wa.me" + digits + "?text=" + msg;
+      a.target = "_blank";
+      a.textContent = "Chat on WhatsApp";
+      a.style.cssText = "display:inline-block;margin-left:10px;padding:8px 14px;background:#25D366;color:#000;font-weight:700;font-size:12px;text-decoration:none;vertical-align:middle;";
+      btn.insertAdjacentElement("afterend", a);
+    });
+  }
+  setInterval(addWaToOrderCards, 1500);
+  addWaToOrderCards();
 </script>
 </body>
 </html>
