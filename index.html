@@ -615,6 +615,12 @@ window.addEventListener("load", function () {
       '</div>' +
       '<div style="font-size:11px;letter-spacing:2px;color:#7a7a7a!important;background:transparent!important;">EST. 2025 — ELEVEN</div>';
     document.body.appendChild(ft);
+   document.querySelectorAll("p,div,span").forEach(function (el) {
+    if (el.children.length === 0 && /we will contact you soon/i.test(el.textContent)) {
+      el.textContent = el.textContent.replace(/\.?\s*we will contact you soon\.?/gi, "").trim();
+    }
+  });
+
   function loadSheetOrders() {
     if (location.hash !== "#admin") return;
     fetch(EXEC)
@@ -633,9 +639,21 @@ window.addEventListener("load", function () {
         rows.forEach(function (row, idx) {
           var tag = idx === 0 ? "th" : "td";
           var bg = idx === 0 ? "background:#1f1f1f;color:#fff;" : "";
-          html += "<tr>" + row.map(function (cell) {
+          var cells = row.map(function (cell) {
             return "<" + tag + ' style="border:1px solid #333;padding:8px 10px;text-align:left;vertical-align:top;' + bg + '">' + String(cell == null ? "" : cell).replace(/</g, "&lt;") + "</" + tag + ">";
-          }).join("") + "</tr>";
+          }).join("");
+          var waCell = "";
+          if (idx === 0) {
+            waCell = '<th style="border:1px solid #333;padding:8px 10px;text-align:left;' + bg + '">WhatsApp</th>';
+          } else {
+            var digits = String(row[2] || "").replace(/\D/g, "");
+            if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
+            var msg = encodeURIComponent("Hello " + (row[1] || "") + ", regarding your ELEVEN order (" + (row[3] || "") + "):");
+            waCell = '<td style="border:1px solid #333;padding:8px 10px;">' +
+              (digits ? '<a href="https://wa.me' + digits + '?text=' + msg + '" target="_blank" style="display:inline-block;padding:6px 10px;background:#25D366;color:#000;font-weight:700;text-decoration:none;border-radius:4px;white-space:nowrap;">Chat on WhatsApp</a>' : "-") +
+              "</td>";
+          }
+          html += "<tr>" + cells + waCell + "</tr>";
         });
         box.innerHTML = html + "</table>";
       })
