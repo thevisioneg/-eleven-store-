@@ -706,3 +706,55 @@ window.addEventListener("load", function () {
 </script>;
 </body>
 </html>
+<script>
+(function () {
+  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
+  var SL = String.fromCharCode(47);
+
+  setInterval(function () {
+    document.querySelectorAll("a").forEach(function (a) {
+      if (a.href && a.href.indexOf("wa.me") !== -1) {
+        var nums = a.href.split("wa.me")[1] || "";
+        if (nums && nums.charAt(0) !== SL) {
+          a.href = "https:" + SL + SL + "wa.me" + SL + nums;
+        }
+      }
+    });
+    document.querySelectorAll("p,div,span").forEach(function (el) {
+      if (el.children.length === 0 && /we will contact/i.test(el.textContent)) {
+        el.textContent = el.textContent.replace(/[^.!?\n]*we will contact[^.!?\n]*[.!?]?/gi, "").trim();
+      }
+    });
+  }, 500);
+
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || f.closest("#admin")) return;
+    var govEl = f.querySelector("select[name='elv_gov']") || document.querySelector("select[name='elv_gov']");
+    if (!govEl || !govEl.value) return;
+    var gov = govEl.value;
+    var ship = (gov === "Cairo" || gov === "Giza") ? 80 : 100;
+    var scope = f.parentElement || document.body;
+    var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
+    var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
+    var vals = Array.prototype.map.call(f.querySelectorAll("input,textarea"), function (x) {
+      return (x.value || "").trim();
+    }).filter(Boolean);
+    var email = vals.find(function (v) { return /@/.test(v); }) || "";
+    fetch(EXEC, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        Date: new Date().toLocaleString("en-US"),
+        Name: vals[0] || "",
+        Phone: vals[1] || "",
+        Product: "Order (" + gov + ")",
+        Details: ["Gov: " + gov, "Shipping: " + ship + " EGP"].concat(vals.slice(2)).join(" | "),
+        Total: (sub + ship) + " EGP",
+        email: email
+      })
+    });
+  }, true);
+})();
+</script>
