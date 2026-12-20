@@ -686,14 +686,54 @@ window.addEventListener("load", function () {
       '<p style="max-width:460px;margin:0 auto 18px;font-size:13px;line-height:1.7;color:#bdbdbd!important;background:transparent!important;">Considered leather essentials crafted to stay sharp through every day — quiet design, built to last.</p>' +
       '<div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12px;letter-spacing:1.2px;margin-bottom:20px;background:transparent!important;">' +
         '<a href="#contact" style="color:#fff!important;text-decoration:underline;">CONTACT US</a>' +
-        '<a href="https://wa.me" target="_blank" style="color:#fff!important;text-decoration:none;">01001457107</a>' +
+               '<a href="https://wa.me" target="_blank" style="color:#fff!important;text-decoration:none;">01001457107</a>' +
         '<a href="https://instagram.com" target="_blank" style="color:#fff!important;text-decoration:none;">@eleven_eg_11</a>' +
       '</div>' +
       '<div style="font-size:11px;letter-spacing:2px;color:#7a7a7a!important;background:transparent!important;">EST. 2025 — ELEVEN</div>';
     document.body.appendChild(ft);
   }
+    EXEC = "https://google.com";
+  function loadSheetOrders() {
+    if (location.hash !== "#admin") return;
+    fetch(EXEC)
+      .then(function (r) { return r.json(); })
+      .then(function (rows) {
+        if (!Array.isArray(rows) || !rows.length) return;
+        var host = document.getElementById("admin") || document.body;
+        var box = document.getElementById("elv-sheet-orders");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "elv-sheet-orders";
+          box.style.cssText = "position:relative;z-index:9999;margin:24px auto;max-width:1100px;padding:16px;background:#111;color:#fff;border:1px solid #333;overflow-x:auto;font-family:'Inter','Cairo',sans-serif;";
+          host.appendChild(box);
+        }
+        var html = '<h3 style="margin:0 0 12px;font-size:14px;letter-spacing:1.5px;color:#fff;">SHEET ORDERS (' + Math.max(0, rows.length - 1) + ')</h3><table style="width:100%;border-collapse:collapse;font-size:12px;color:#eee;">';
+        rows.forEach(function (row, idx) {
+          var tag = idx === 0 ? "th" : "td";
+          var bg = idx === 0 ? "background:#1f1f1f;color:#fff;" : "";
+          var cells = row.map(function (cell) {
+            return "<" + tag + ' style="border:1px solid #333;padding:8px 10px;text-align:left;vertical-align:top;' + bg + '">' + String(cell == null ? "" : cell).replace(/</g, "&lt;") + "</" + tag + ">";
+          }).join("");
+          var wa = idx === 0
+            ? '<th style="border:1px solid #333;padding:8px 10px;' + bg + '">WhatsApp</th>'
+            : (function () {
+                var d = String(row[2] || "").replace(/\D/g, "");
+                if (d.indexOf("0") === 0) d = "20" + d.slice(1);
+                var m = encodeURIComponent("Hello " + (row[1] || "") + ", regarding your ELEVEN order (" + (row[3] || "") + "):");
+                return '<td style="border:1px solid #333;padding:8px 10px;">' +
+                  (d ? '<a href="https://wa.me' + d + '?text=' + m + '" target="_blank" style="display:inline-block;padding:6px 10px;background:#25D366;color:#000;font-weight:700;text-decoration:none;border-radius:4px;white-space:nowrap;">Chat on WhatsApp</a>' : "-") +
+                  "</td>";
+              })();
+          html += "<tr>" + cells + wa + "</tr>";
+        });
+        box.innerHTML = html + "</table>";
+      })
+      .catch(function () {});
+  }
+  window.addEventListener("hashchange", loadSheetOrders);
+  setInterval(loadSheetOrders, 4000);
+  loadSheetOrders();
 });
-</script>
-</script>
+</script>;
 </body>
 </html>
