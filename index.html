@@ -524,7 +524,24 @@ applyLang();
   </script>
 <script>
 window.addEventListener("load", function () {
-  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
+  var EXEC = "https://google.com";
+  var GOVS = [
+    "Cairo","Giza","Alexandria","Qalyubia","Dakahlia","Sharqia",
+    "Gharbia","Monufia","Beheira","Kafr El Sheikh","Damietta",
+    "Port Said","Ismailia","Suez","Fayoum","Beni Suef","Minya",
+    "Assiut","Sohag","Qena","Luxor","Aswan","Red Sea",
+    "New Valley","Matrouh","North Sinai","South Sinai"
+  ];
+  function shipFee(gov) {
+    if (!gov) return 0;
+    return (gov === "Cairo" || gov === "Giza") ? 80 : 100;
+  }
+
+  document.querySelectorAll("p,div,span").forEach(function (el) {
+    if (el.children.length === 0 && /we will contact you soon/i.test(el.textContent)) {
+      el.textContent = el.textContent.replace(/\.?\s*we will contact you soon\.?/gi, "").trim();
+    }
+  });
 
   document.querySelectorAll("form").forEach(function (f) {
     if (f.closest("#admin") || f.closest("#dr")) return;
@@ -557,6 +574,10 @@ window.addEventListener("load", function () {
   var dr = document.getElementById("dr");
   if (dr && !document.getElementById("elv-cart-form")) {
     var st = "width:100%;padding:9px;margin:5px 0;background:#1a1a1a;color:#fff;border:1px solid #3a3a3a;box-sizing:border-box;font-family:inherit;font-size:13px;";
+    var govOpts = '<option value="">Select Governorate (المحافظة)</option>' +
+      GOVS.map(function (g) {
+        return '<option value="' + g + '">' + g + ' — ' + shipFee(g) + ' EGP</option>';
+      }).join("");
     var cf = document.createElement("form");
     cf.id = "elv-cart-form";
     cf.style.cssText = "padding:12px 16px;border-top:1px solid #2b2b2b;";
@@ -565,6 +586,7 @@ window.addEventListener("load", function () {
       '<input name="name" required placeholder="Full Name" style="' + st + '">' +
       '<input name="phone" required placeholder="Phone Number" style="' + st + '">' +
       '<input name="email" type="email" placeholder="Email (for confirmation)" style="' + st + '">' +
+      '<select name="gov" required style="' + st + '">' + govOpts + '</select>' +
       '<input name="address" required placeholder="Full Address" style="' + st + '">' +
       '<input name="postal" placeholder="Postal Code" style="' + st + '">' +
       '<select name="pay" style="' + st + '">' +
@@ -572,14 +594,39 @@ window.addEventListener("load", function () {
         '<option value="InstaPay (01001457107 - ريم)">InstaPay — 01001457107 (ريم)</option>' +
         '<option value="Wallet (01001457107 - ريم)">Wallet — 01001457107 (ريم)</option>' +
       '</select>' +
-      '<button type="submit" style="width:100%;padding:11px;margin-top:8px;background:#fff;color:#000;border:0;font-weight:700;letter-spacing:1.5px;cursor:pointer;">PLACE ORDER</button>' +
-            '<div id="elv-cart-msg" style="font-size:12px;color:#9be7a8;margin-top:6px;display:none;">Order sent! Check your email for confirmation (please check Spam and Promotions too).</div>';
+      '<div id="elv-sum" style="font-size:12px;color:#ddd;margin:8px 0;line-height:1.7;border-top:1px solid #2b2b2b;padding-top:8px;"></div>' +
+      '<button type="submit" style="width:100%;padding:11px;margin-top:4px;background:#fff;color:#000;border:0;font-weight:700;letter-spacing:1.5px;cursor:pointer;">PLACE ORDER</button>' +
+      '<div id="elv-cart-msg" style="font-size:12px;color:#9be7a8;margin-top:6px;display:none;">Order sent! Check your email for confirmation (please check Spam and Promotions too).</div>';
     dr.appendChild(cf);
+
+    function getSubtotal() {
+      var clone = dr.cloneNode(true);
+      var fCopy = clone.querySelector("#elv-cart-form");
+      if (fCopy) fCopy.remove();
+      var ms = (clone.textContent || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
+      if (!ms.length) return 0;
+      return parseFloat(ms[ms.length - 1].replace(/[^\d\.]/g, "")) || 0;
+    }
+    function updateSummary() {
+      var sub = getSubtotal();
+      var gov = cf.querySelector("[name='gov']").value;
+      var ship = shipFee(gov);
+      var tot = sub + ship;
+      document.getElementById("elv-sum").innerHTML =
+        "Subtotal: <b>" + sub + " EGP</b><br>" +
+        "Shipping" + (gov ? " (" + gov + ")" : "") + ": <b>" + (gov ? ship + " EGP" : "Select governorate") + "</b><br>" +
+        "Total: <b>" + tot + " EGP</b>";
+      return { sub: sub, gov: gov, ship: ship, tot: tot };
+    }
+    cf.querySelector("[name='gov']").addEventListener("change", updateSummary);
+    setInterval(updateSummary, 800);
+    updateSummary();
+
     cf.addEventListener("submit", function (e) {
       e.preventDefault();
+      var s = updateSummary();
       var g = function (n) { return cf.querySelector("[name='" + n + "']").value.trim(); };
       var items = Array.prototype.map.call(dr.querySelectorAll("h4, .ci-n, [class*='name']"), function (x) { return x.textContent.trim(); }).filter(Boolean).join(", ");
-      var totalMatch = dr.textContent.match(/(\d[\d,\.]*\s*EGP)/i);
       var email = g("email");
       var code = "ELV-" + Math.floor(100000 + Math.random() * 900000);
       fetch(EXEC, {
@@ -591,15 +638,44 @@ window.addEventListener("load", function () {
           Name: g("name"),
           Phone: g("phone"),
           Product: items || "Cart Order",
-          Details: [code, g("pay"), email, g("address") + (g("postal") ? " (" + g("postal") + ")" : "")].filter(Boolean).join(" | "),
-          Total: totalMatch ? totalMatch[1] : "",
+          Details: [code, g("pay"), email, s.gov + " (Shipping: " + s.ship + " EGP)", g("address") + (g("postal") ? " (" + g("postal") + ")" : "")].filter(Boolean).join(" | "),
+          Total: s.tot + " EGP",
           email: email
         })
       });
       document.getElementById("elv-cart-msg").style.display = "block";
       cf.reset();
+      updateSummary();
     });
   }
+
+  function addWaToCards() {
+    if (location.hash !== "#admin") return;
+    document.querySelectorAll("button").forEach(function (btn) {
+      if (!/delete/i.test(btn.textContent.trim())) return;
+      var card = btn.parentElement;
+      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
+        card = card.parentElement;
+      }
+      if (!card || card === document.body || card.querySelector(".elv-wa-card")) return;
+      var txt = card.innerText || "";
+      var pm = txt.match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
+      if (!pm) return;
+      var digits = pm[1].replace(/\D/g, "");
+      if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
+      var codeMatch = txt.match(/#E\d+/);
+      var msg = encodeURIComponent("Hello, regarding your ELEVEN order " + (codeMatch ? codeMatch[0] : "") + ":");
+      var a = document.createElement("a");
+      a.className = "elv-wa-card";
+      a.href = "https://wa.me" + digits + "?text=" + msg;
+      a.target = "_blank";
+      a.textContent = "Chat on WhatsApp";
+      a.style.cssText = "display:inline-block;margin-left:10px;padding:8px 14px;background:#25D366;color:#000;font-weight:700;font-size:12px;text-decoration:none;vertical-align:middle;";
+      btn.insertAdjacentElement("afterend", a);
+    });
+  }
+  setInterval(addWaToCards, 1200);
+  addWaToCards();
 
   if (!document.getElementById("elv-black-footer")) {
     var ft = document.createElement("footer");
@@ -615,78 +691,9 @@ window.addEventListener("load", function () {
       '</div>' +
       '<div style="font-size:11px;letter-spacing:2px;color:#7a7a7a!important;background:transparent!important;">EST. 2025 — ELEVEN</div>';
     document.body.appendChild(ft);
-   document.querySelectorAll("p,div,span").forEach(function (el) {
-    if (el.children.length === 0 && /we will contact you soon/i.test(el.textContent)) {
-      el.textContent = el.textContent.replace(/\.?\s*we will contact you soon\.?/gi, "").trim();
-    }
-  });
-
-  function loadSheetOrders() {
-    if (location.hash !== "#admin") return;
-    fetch(EXEC)
-      .then(function (r) { return r.json(); })
-      .then(function (rows) {
-        if (!Array.isArray(rows) || !rows.length) return;
-        var host = document.getElementById("admin") || document.body;
-        var box = document.getElementById("elv-sheet-orders");
-        if (!box) {
-          box = document.createElement("div");
-          box.id = "elv-sheet-orders";
-          box.style.cssText = "position:relative;z-index:9999;margin:24px auto;max-width:1100px;padding:16px;background:#111;color:#fff;border:1px solid #333;overflow-x:auto;font-family:'Inter','Cairo',sans-serif;";
-          host.appendChild(box);
-        }
-        var html = '<h3 style="margin:0 0 12px;font-size:14px;letter-spacing:1.5px;color:#fff;">SHEET ORDERS (' + Math.max(0, rows.length - 1) + ')</h3><table style="width:100%;border-collapse:collapse;font-size:12px;color:#eee;">';
-        rows.forEach(function (row, idx) {
-          var tag = idx === 0 ? "th" : "td";
-          var bg = idx === 0 ? "background:#1f1f1f;color:#fff;" : "";
-          var cells = row.map(function (cell) {
-            return "<" + tag + ' style="border:1px solid #333;padding:8px 10px;text-align:left;vertical-align:top;' + bg + '">' + String(cell == null ? "" : cell).replace(/</g, "&lt;") + "</" + tag + ">";
-          }).join("");
-          var waCell = "";
-          if (idx === 0) {
-            waCell = '<th style="border:1px solid #333;padding:8px 10px;text-align:left;' + bg + '">WhatsApp</th>';
-          } else {
-            var digits = String(row[2] || "").replace(/\D/g, "");
-            if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
-            var msg = encodeURIComponent("Hello " + (row[1] || "") + ", regarding your ELEVEN order (" + (row[3] || "") + "):");
-            waCell = '<td style="border:1px solid #333;padding:8px 10px;">' +
-              (digits ? '<a href="https://wa.me' + digits + '?text=' + msg + '" target="_blank" style="display:inline-block;padding:6px 10px;background:#25D366;color:#000;font-weight:700;text-decoration:none;border-radius:4px;white-space:nowrap;">Chat on WhatsApp</a>' : "-") +
-              "</td>";
-          }
-          html += "<tr>" + cells + waCell + "</tr>";
-        });
-        box.innerHTML = html + "</table>";
-      })
-      .catch(function () {});
   }
-  window.addEventListener("hashchange", loadSheetOrders);
-  setInterval(loadSheetOrders, 4000);
-  loadSheetOrders();
 });
-    function addWaToOrderCards() {
-    if (location.hash !== "#admin") return;
-    document.querySelectorAll("button").forEach(function (btn) {
-      if (btn.textContent.trim() !== "Delete") return;
-      var card = btn.parentElement;
-      if (!card || card.querySelector(".elv-wa-card")) return;
-      var txt = card.innerText || "";
-      var pm = txt.match(/Phone:\s*([+\d][\d\s-]{6,})/i);
-      if (!pm) return;
-      var digits = pm[1].replace(/\D/g, "");
-      if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
-      var codeMatch = txt.match(/#E\d+/);
-      var msg = encodeURIComponent("Hello, regarding your ELEVEN order " + (codeMatch ? codeMatch[0] : "") + ":");
-      var a = document.createElement("a");
-      a.className = "elv-wa-card";
-      a.href = "https://wa.me" + digits + "?text=" + msg;
-      a.target = "_blank";
-      a.textContent = "Chat on WhatsApp";
-      a.style.cssText = "display:inline-block;margin-left:10px;padding:8px 14px;background:#25D366;color:#000;font-weight:700;font-size:12px;text-decoration:none;vertical-align:middle;";
-      btn.insertAdjacentElement("afterend", a);
-    });
-  }
-  setInterval(addWaToOrderCards, 1500);
-  addWaToOrderCards();
+</script>
 </script>
 </body>
 </html>
