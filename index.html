@@ -615,26 +615,26 @@ window.addEventListener("load", function () {
       '</div>' +
       '<div style="font-size:11px;letter-spacing:2px;color:#7a7a7a!important;background:transparent!important;">EST. 2025 — ELEVEN</div>';
     document.body.appendChild(ft);
-  }
-    function loadSheetOrders() {
-    var adm = document.getElementById("admin");
-    if (!adm || location.hash !== "#admin") return;
+  function loadSheetOrders() {
+    if (location.hash !== "#admin") return;
     fetch(EXEC)
       .then(function (r) { return r.json(); })
       .then(function (rows) {
         if (!Array.isArray(rows) || !rows.length) return;
+        var host = document.getElementById("admin") || document.body;
         var box = document.getElementById("elv-sheet-orders");
         if (!box) {
           box = document.createElement("div");
           box.id = "elv-sheet-orders";
-          box.style.cssText = "margin:24px auto;max-width:1100px;padding:16px;background:#fff;border:1px solid #ddd;overflow-x:auto;font-family:'Inter','Cairo',sans-serif;";
-          adm.appendChild(box);
+          box.style.cssText = "position:relative;z-index:9999;margin:24px auto;max-width:1100px;padding:16px;background:#111;color:#fff;border:1px solid #333;overflow-x:auto;font-family:'Inter','Cairo',sans-serif;";
+          host.appendChild(box);
         }
-        var html = '<h3 style="margin:0 0 12px;font-size:14px;letter-spacing:1.5px;">SHEET ORDERS (' + Math.max(0, rows.length - 1) + ')</h3><table style="width:100%;border-collapse:collapse;font-size:12px;">';
+        var html = '<h3 style="margin:0 0 12px;font-size:14px;letter-spacing:1.5px;color:#fff;">SHEET ORDERS (' + Math.max(0, rows.length - 1) + ')</h3><table style="width:100%;border-collapse:collapse;font-size:12px;color:#eee;">';
         rows.forEach(function (row, idx) {
           var tag = idx === 0 ? "th" : "td";
+          var bg = idx === 0 ? "background:#1f1f1f;color:#fff;" : "";
           html += "<tr>" + row.map(function (cell) {
-            return "<" + tag + ' style="border:1px solid #e5e5e5;padding:7px 9px;text-align:left;vertical-align:top;">' + String(cell == null ? "" : cell).replace(/</g, "&lt;") + "</" + tag + ">";
+            return "<" + tag + ' style="border:1px solid #333;padding:8px 10px;text-align:left;vertical-align:top;' + bg + '">' + String(cell == null ? "" : cell).replace(/</g, "&lt;") + "</" + tag + ">";
           }).join("") + "</tr>";
         });
         box.innerHTML = html + "</table>";
@@ -642,6 +642,7 @@ window.addEventListener("load", function () {
       .catch(function () {});
   }
   window.addEventListener("hashchange", loadSheetOrders);
+  setInterval(loadSheetOrders, 4000);
   loadSheetOrders();
 });
 </script>
