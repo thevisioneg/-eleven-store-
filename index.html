@@ -571,113 +571,8 @@ window.addEventListener("load", function () {
     });
   });
 
-  var dr = document.getElementById("dr");
-  if (dr && !document.getElementById("elv-cart-form")) {
-    var st = "width:100%;padding:9px;margin:5px 0;background:#1a1a1a;color:#fff;border:1px solid #3a3a3a;box-sizing:border-box;font-family:inherit;font-size:13px;";
-    var govOpts = '<option value="">Select Governorate (المحافظة)</option>' +
-      GOVS.map(function (g) {
-        return '<option value="' + g + '">' + g + ' — ' + shipFee(g) + ' EGP</option>';
-      }).join("");
-    var cf = document.createElement("form");
-    cf.id = "elv-cart-form";
-    cf.style.cssText = "padding:12px 16px;border-top:1px solid #2b2b2b;";
-    cf.innerHTML =
-      '<div style="font-size:11px;letter-spacing:1.5px;color:#bbb;margin-bottom:6px;">ORDER DETAILS</div>' +
-      '<input name="name" required placeholder="Full Name" style="' + st + '">' +
-      '<input name="phone" required placeholder="Phone Number" style="' + st + '">' +
-      '<input name="email" type="email" placeholder="Email (for confirmation)" style="' + st + '">' +
-      '<select name="gov" required style="' + st + '">' + govOpts + '</select>' +
-      '<input name="address" required placeholder="Full Address" style="' + st + '">' +
-      '<input name="postal" placeholder="Postal Code" style="' + st + '">' +
-      '<select name="pay" style="' + st + '">' +
-        '<option value="Cash on Delivery">Cash on Delivery</option>' +
-        '<option value="InstaPay (01001457107 - ريم)">InstaPay — 01001457107 (ريم)</option>' +
-        '<option value="Wallet (01001457107 - ريم)">Wallet — 01001457107 (ريم)</option>' +
-      '</select>' +
-      '<div id="elv-sum" style="font-size:12px;color:#ddd;margin:8px 0;line-height:1.7;border-top:1px solid #2b2b2b;padding-top:8px;"></div>' +
-      '<button type="submit" style="width:100%;padding:11px;margin-top:4px;background:#fff;color:#000;border:0;font-weight:700;letter-spacing:1.5px;cursor:pointer;">PLACE ORDER</button>' +
-      '<div id="elv-cart-msg" style="font-size:12px;color:#9be7a8;margin-top:6px;display:none;">Order sent! Check your email for confirmation (please check Spam and Promotions too).</div>';
-    dr.appendChild(cf);
+   if (!document.getElementById("elv-black-footer")) {
 
-    function getSubtotal() {
-      var clone = dr.cloneNode(true);
-      var fCopy = clone.querySelector("#elv-cart-form");
-      if (fCopy) fCopy.remove();
-      var ms = (clone.textContent || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
-      if (!ms.length) return 0;
-      return parseFloat(ms[ms.length - 1].replace(/[^\d\.]/g, "")) || 0;
-    }
-    function updateSummary() {
-      var sub = getSubtotal();
-      var gov = cf.querySelector("[name='gov']").value;
-      var ship = shipFee(gov);
-      var tot = sub + ship;
-      document.getElementById("elv-sum").innerHTML =
-        "Subtotal: <b>" + sub + " EGP</b><br>" +
-        "Shipping" + (gov ? " (" + gov + ")" : "") + ": <b>" + (gov ? ship + " EGP" : "Select governorate") + "</b><br>" +
-        "Total: <b>" + tot + " EGP</b>";
-      return { sub: sub, gov: gov, ship: ship, tot: tot };
-    }
-    cf.querySelector("[name='gov']").addEventListener("change", updateSummary);
-    setInterval(updateSummary, 800);
-    updateSummary();
-
-    cf.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var s = updateSummary();
-      var g = function (n) { return cf.querySelector("[name='" + n + "']").value.trim(); };
-      var items = Array.prototype.map.call(dr.querySelectorAll("h4, .ci-n, [class*='name']"), function (x) { return x.textContent.trim(); }).filter(Boolean).join(", ");
-      var email = g("email");
-      var code = "ELV-" + Math.floor(100000 + Math.random() * 900000);
-      fetch(EXEC, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          Date: new Date().toLocaleString("en-US"),
-          Name: g("name"),
-          Phone: g("phone"),
-          Product: items || "Cart Order",
-          Details: [code, g("pay"), email, s.gov + " (Shipping: " + s.ship + " EGP)", g("address") + (g("postal") ? " (" + g("postal") + ")" : "")].filter(Boolean).join(" | "),
-          Total: s.tot + " EGP",
-          email: email
-        })
-      });
-      document.getElementById("elv-cart-msg").style.display = "block";
-      cf.reset();
-      updateSummary();
-    });
-  }
-
-  function addWaToCards() {
-    if (location.hash !== "#admin") return;
-    document.querySelectorAll("button").forEach(function (btn) {
-      if (!/delete/i.test(btn.textContent.trim())) return;
-      var card = btn.parentElement;
-      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
-        card = card.parentElement;
-      }
-      if (!card || card === document.body || card.querySelector(".elv-wa-card")) return;
-      var txt = card.innerText || "";
-      var pm = txt.match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
-      if (!pm) return;
-      var digits = pm[1].replace(/\D/g, "");
-      if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
-      var codeMatch = txt.match(/#E\d+/);
-      var msg = encodeURIComponent("Hello, regarding your ELEVEN order " + (codeMatch ? codeMatch[0] : "") + ":");
-      var a = document.createElement("a");
-      a.className = "elv-wa-card";
-      a.href = "https://wa.me" + digits + "?text=" + msg;
-      a.target = "_blank";
-      a.textContent = "Chat on WhatsApp";
-      a.style.cssText = "display:inline-block;margin-left:10px;padding:8px 14px;background:#25D366;color:#000;font-weight:700;font-size:12px;text-decoration:none;vertical-align:middle;";
-      btn.insertAdjacentElement("afterend", a);
-    });
-  }
-  setInterval(addWaToCards, 1200);
-  addWaToCards();
-
-  if (!document.getElementById("elv-black-footer")) {
     var ft = document.createElement("footer");
     ft.id = "elv-black-footer";
     ft.setAttribute("style", "background:#0a0a0a!important;color:#f5f5f5!important;padding:42px 20px;text-align:center;margin-top:48px;font-family:'Inter','Cairo',sans-serif;");
@@ -685,14 +580,14 @@ window.addEventListener("load", function () {
       '<div style="letter-spacing:5px;font-size:18px;font-weight:700;margin-bottom:10px;background:transparent!important;color:#fff!important;">ELEVEN</div>' +
       '<p style="max-width:460px;margin:0 auto 18px;font-size:13px;line-height:1.7;color:#bdbdbd!important;background:transparent!important;">Considered leather essentials crafted to stay sharp through every day — quiet design, built to last.</p>' +
       '<div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12px;letter-spacing:1.2px;margin-bottom:20px;background:transparent!important;">' +
-        '<a href="#contact" style="color:#fff!important;text-decoration:underline;">CONTACT US</a>' +
-               '<a href="https://wa.me" target="_blank" style="color:#fff!important;text-decoration:none;">01001457107</a>' +
+             '<a href="https://wa.me" target="_blank" style="color:#fff!important;text-decoration:none;">01001457107</a>' +
         '<a href="https://instagram.com" target="_blank" style="color:#fff!important;text-decoration:none;">@eleven_eg_11</a>' +
+      
       '</div>' +
       '<div style="font-size:11px;letter-spacing:2px;color:#7a7a7a!important;background:transparent!important;">EST. 2025 — ELEVEN</div>';
     document.body.appendChild(ft);
   }
-    EXEC = "https://google.com";
+    EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
   function loadSheetOrders() {
     if (location.hash !== "#admin") return;
     fetch(EXEC)
