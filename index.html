@@ -570,7 +570,81 @@ window.addEventListener("load", function () {
       });
     });
   });
+  var ELV_GOVS = [
+    "Cairo","Giza","Alexandria","Qalyubia","Dakahlia","Sharqia",
+    "Gharbia","Monufia","Beheira","Kafr El Sheikh","Damietta",
+    "Port Said","Ismailia","Suez","Fayoum","Beni Suef","Minya",
+    "Assiut","Sohag","Qena","Luxor","Aswan","Red Sea",
+    "New Valley","Matrouh","North Sinai","South Sinai"
+  ];
+  function elvShip(g) {
+    if (!g) return 0;
+    return (g === "Cairo" || g === "Giza") ? 80 : 100;
+  }
 
+  function attachCheckoutGov() {
+    document.querySelectorAll("form").forEach(function (f) {
+      if (f.closest("#admin") || f.closest("#dr") || f.dataset.elvGov) return;
+      var txt = (f.innerText || "").toLowerCase();
+      if (!/address|checkout|place order|confirm/.test(txt)) return;
+      f.dataset.elvGov = "1";
+      var sel = document.createElement("select");
+      sel.name = "elv_gov";
+      sel.required = true;
+      sel.style.cssText = "width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;background:#fff;color:#111;box-sizing:border-box;font-family:inherit;";
+      sel.innerHTML = '<option value="">Select Governorate (المحافظة)</option>' +
+        ELV_GOVS.map(function (g) {
+          return '<option value="' + g + '">' + g + ' — ' + elvShip(g) + ' EGP</option>';
+        }).join("");
+      var sum = document.createElement("div");
+      sum.style.cssText = "font-size:13px;padding:8px 0;line-height:1.7;border-top:1px solid #e5e5e5;margin-top:6px;";
+      var btn = f.querySelector("button[type='submit'],button");
+      f.insertBefore(sel, btn || f.firstChild);
+      f.insertBefore(sum, btn || null);
+      function refreshSum() {
+        var scope = f.parentElement || document.body;
+        var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
+        var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
+        var fee = elvShip(sel.value);
+        sum.innerHTML =
+          "Subtotal: <b>" + sub + " EGP</b><br>" +
+          "Shipping" + (sel.value ? " (" + sel.value + ")" : "") + ": <b>" + (sel.value ? fee + " EGP" : "Select governorate") + "</b><br>" +
+          "Total: <b>" + (sub + fee) + " EGP</b>";
+      }
+      sel.addEventListener("change", refreshSum);
+      refreshSum();
+    });
+  }
+  setInterval(attachCheckoutGov, 700);
+  attachCheckoutGov();
+
+  function addWaToCards() {
+    if (location.hash !== "#admin") return;
+    document.querySelectorAll("button").forEach(function (btn) {
+      if (!/delete/i.test(btn.textContent.trim())) return;
+      var card = btn.parentElement;
+      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
+        card = card.parentElement;
+      }
+      if (!card || card === document.body || card.querySelector(".elv-wa-card")) return;
+      var txt = card.innerText || "";
+      var pm = txt.match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
+      if (!pm) return;
+      var digits = pm[1].replace(/\D/g, "");
+      if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
+      var codeMatch = txt.match(/#E\d+/);
+      var msg = encodeURIComponent("Hello, regarding your ELEVEN order " + (codeMatch ? codeMatch[0] : "") + ":");
+      var a = document.createElement("a");
+      a.className = "elv-wa-card";
+      a.href = "https://wa.me" + digits + "?text=" + msg;
+      a.target = "_blank";
+      a.textContent = "Chat on WhatsApp";
+      a.style.cssText = "display:inline-block;margin-left:10px;padding:8px 14px;background:#25D366;color:#000;font-weight:700;font-size:12px;text-decoration:none;vertical-align:middle;";
+      btn.insertAdjacentElement("afterend", a);
+    });
+  }
+  setInterval(addWaToCards, 1000);
+  addWaToCards();
    if (!document.getElementById("elv-black-footer")) {
 
     var ft = document.createElement("footer");
