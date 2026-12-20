@@ -545,6 +545,11 @@ window.addEventListener("load", function () {
       '</select>';
     f.querySelectorAll("input").forEach(function (i) { i.style.display = "none"; i.required = false; });
     f.insertBefore(box, f.firstChild);
+    f.querySelectorAll("label").forEach(function (lb) {
+  var t = lb.textContent.trim().toUpperCase();
+  if (t === "NAME" || t === "PHONE OR EMAIL") lb.style.display = "none";
+  if (t === "MESSAGE") lb.textContent = "REQUEST";
+});
     f.addEventListener("submit", function () {
       var g = function (n) { var el = f.querySelector("[name='" + n + "']"); return el ? el.value.trim() : ""; };
       var ta = f.querySelector("textarea");
