@@ -524,51 +524,96 @@ applyLang();
   </script>
 <script>
 window.addEventListener("load", function () {
-  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
+  var EXEC = "https://google.com";
+
   document.querySelectorAll("form").forEach(function (f) {
-    if (f.closest("#admin")) return;
+    if (f.closest("#admin") || f.closest("#dr")) return;
+    f.querySelectorAll("label").forEach(function (lb) {
+      if (lb.textContent.trim().toUpperCase() === "MESSAGE") lb.textContent = "REQUEST";
+    });
     f.querySelectorAll("button").forEach(function (b) {
       if (/send\s+message/i.test(b.textContent)) b.textContent = "SEND REQUEST";
     });
-    var st = "width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;box-sizing:border-box;";
-    var box = document.createElement("div");
-    box.innerHTML =
-      '<input name="elv_name" required placeholder="Full Name" style="' + st + '">' +
-      '<input name="elv_phone" required placeholder="Phone Number" style="' + st + '">' +
-      '<input name="elv_email" type="email" placeholder="Email" style="' + st + '">' +
-      '<input name="elv_address" required placeholder="Address" style="' + st + '">' +
-      '<input name="elv_postal" placeholder="Postal Code" style="' + st + '">' +
-      '<select name="elv_pay" style="' + st + '">' +
-        '<option value="Cash on Delivery">Cash on Delivery</option>' +
-        '<option value="InstaPay (01001457107 - ريم)">InstaPay — 01001457107 (ريم)</option>' +
-        '<option value="Wallet (01001457107 - ريم)">Wallet — 01001457107 (ريم)</option>' +
-      '</select>';
-    f.querySelectorAll("input").forEach(function (i) { i.style.display = "none"; i.required = false; });
-    f.insertBefore(box, f.firstChild);
-    f.querySelectorAll("label").forEach(function (lb) {
-  var t = lb.textContent.trim().toUpperCase();
-  if (t === "NAME" || t === "PHONE OR EMAIL") lb.style.display = "none";
-  if (t === "MESSAGE") lb.textContent = "REQUEST";
-});
     f.addEventListener("submit", function () {
-      var g = function (n) { var el = f.querySelector("[name='" + n + "']"); return el ? el.value.trim() : ""; };
-      var ta = f.querySelector("textarea");
-      var email = g("elv_email");
+      var ins = Array.prototype.map.call(f.querySelectorAll("input,textarea"), function (x) { return (x.value || "").trim(); });
+      var email = ins.find(function (v) { return /@/.test(v); }) || "";
       fetch(EXEC, {
         method: "POST",
         mode: "no-cors",
         body: JSON.stringify({
           Date: new Date().toLocaleString("en-US"),
-          Name: g("elv_name"),
-          Phone: g("elv_phone"),
+          Name: ins[0] || "",
+          Phone: ins[1] || "",
           Product: "Order Request",
-          Details: [g("elv_pay"), email, g("elv_address"), g("elv_postal"), ta ? ta.value.trim() : ""].filter(Boolean).join(" | "),
+          Details: ins[2] || "",
           Total: "",
           email: email
         })
       });
     });
   });
+
+  var dr = document.getElementById("dr");
+  if (dr && !document.getElementById("elv-cart-form")) {
+    var st = "width:100%;padding:9px;margin:5px 0;background:#1a1a1a;color:#fff;border:1px solid #3a3a3a;box-sizing:border-box;font-family:inherit;font-size:13px;";
+    var cf = document.createElement("form");
+    cf.id = "elv-cart-form";
+    cf.style.cssText = "padding:12px 16px;border-top:1px solid #2b2b2b;";
+    cf.innerHTML =
+      '<div style="font-size:11px;letter-spacing:1.5px;color:#bbb;margin-bottom:6px;">ORDER DETAILS</div>' +
+      '<input name="name" required placeholder="Full Name" style="' + st + '">' +
+      '<input name="phone" required placeholder="Phone Number" style="' + st + '">' +
+      '<input name="email" type="email" placeholder="Email (for confirmation)" style="' + st + '">' +
+      '<input name="address" required placeholder="Full Address" style="' + st + '">' +
+      '<input name="postal" placeholder="Postal Code" style="' + st + '">' +
+      '<select name="pay" style="' + st + '">' +
+        '<option value="Cash on Delivery">Cash on Delivery</option>' +
+        '<option value="InstaPay (01001457107 - ريم)">InstaPay — 01001457107 (ريم)</option>' +
+        '<option value="Wallet (01001457107 - ريم)">Wallet — 01001457107 (ريم)</option>' +
+      '</select>' +
+      '<button type="submit" style="width:100%;padding:11px;margin-top:8px;background:#fff;color:#000;border:0;font-weight:700;letter-spacing:1.5px;cursor:pointer;">PLACE ORDER</button>' +
+      '<div id="elv-cart-msg" style="font-size:12px;color:#9be7a8;margin-top:6px;display:none;">Order sent! Check your email for confirmation.</div>';
+    dr.appendChild(cf);
+    cf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var g = function (n) { return cf.querySelector("[name='" + n + "']").value.trim(); };
+      var items = Array.prototype.map.call(dr.querySelectorAll("h4, .ci-n, [class*='name']"), function (x) { return x.textContent.trim(); }).filter(Boolean).join(", ");
+      var totalMatch = dr.textContent.match(/(\d[\d,\.]*\s*EGP)/i);
+      var email = g("email");
+      var code = "ELV-" + Math.floor(100000 + Math.random() * 900000);
+      fetch(EXEC, {
+        method: "POST",
+        mode: "no-cors",
+        body: JSON.stringify({
+          Date: new Date().toLocaleString("en-US"),
+          Name: g("name"),
+          Phone: g("phone"),
+          Product: items || "Cart Order",
+          Details: [code, g("pay"), email, g("address") + (g("postal") ? " (" + g("postal") + ")" : "")].filter(Boolean).join(" | "),
+          Total: totalMatch ? totalMatch[1] : "",
+          email: email
+        })
+      });
+      document.getElementById("elv-cart-msg").style.display = "block";
+      cf.reset();
+    });
+  }
+
+  if (!document.getElementById("elv-black-footer")) {
+    var ft = document.createElement("footer");
+    ft.id = "elv-black-footer";
+    ft.setAttribute("style", "background:#0a0a0a!important;color:#f5f5f5!important;padding:42px 20px;text-align:center;margin-top:48px;font-family:'Inter','Cairo',sans-serif;");
+    ft.innerHTML =
+      '<div style="letter-spacing:5px;font-size:18px;font-weight:700;margin-bottom:10px;background:transparent!important;color:#fff!important;">ELEVEN</div>' +
+      '<p style="max-width:460px;margin:0 auto 18px;font-size:13px;line-height:1.7;color:#bdbdbd!important;background:transparent!important;">Considered leather essentials crafted to stay sharp through every day — quiet design, built to last.</p>' +
+      '<div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12px;letter-spacing:1.2px;margin-bottom:20px;background:transparent!important;">' +
+        '<a href="#contact" style="color:#fff!important;text-decoration:underline;">CONTACT US</a>' +
+        '<a href="https://wa.me" target="_blank" style="color:#fff!important;text-decoration:none;">01001457107</a>' +
+        '<a href="https://instagram.com" target="_blank" style="color:#fff!important;text-decoration:none;">@eleven_eg_11</a>' +
+      '</div>' +
+      '<div style="font-size:11px;letter-spacing:2px;color:#7a7a7a!important;background:transparent!important;">EST. 2025 — ELEVEN</div>';
+    document.body.appendChild(ft);
+  }
 });
 </script>
 </body>
