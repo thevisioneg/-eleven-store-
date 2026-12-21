@@ -443,9 +443,7 @@ function adminUI(){
 const banner=()=>CLOUD?'':'<p class="msg" style="color:var(--metal2)">Test mode: customer orders, reviews and messages only reach this browser. To receive them from every customer, paste your database link in CLOUD at the top of index.html.</p>';
 async function aOrders(){const b=$('#abody');b.innerHTML='<p class="empty">Loading…</p>';let os;
  try{os=(await getC('orders')).sort((a,b)=>b.ts-a.ts)}catch(e){b.innerHTML='<p class="empty">Could not load orders. Check the CLOUD link.</p>';return}
- b.innerHTML=banner()+H3(`ORDERS (${os.length}) <button class="sm" id="rfr" style="margin-left:14px">Refresh</button>`)+(os.map(o=>`<div class="msg"><b>#${esc(o.id)}</b> <small>${esc(o.date)}</small> <select class="sm" data-s="${o.key}" style="float:right">${['New','Confirmed','Shipped','Delivered','Cancelled'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>
- <p style="margin:10px 0"><b style="font-weight:500">${esc(o.name)}</b><br>Phone: ${esc(o.phone)}<br>Email: ${esc(o.email)}<br>Governorate: ${esc(o.elv_gov||'')} (shipping ${esc(o.shipping??'')})<br>Address: ${esc(o.address)}<br>Payment: ${esc(o.payment)}${o.notes?'<br>Notes: '+esc(o.notes):''}</p>
- ${(o.items||[]).map(i=>`<div>${i.n} × ${esc(i.name)} — ${money(i.price*i.n)}</div>`).join('')}<p style="margin:8px 0"><b>Total: ${money(o.total)}</b></p><a class="wbtn" href="https://wa.me/${String(o.phone||'').replace(/\D/g,'').replace(/^0/,'20')}?text=${encodeURIComponent('Hello '+(o.name||'')+', regarding your ELEVEN order #'+o.id)}" target="_blank" rel="noopener">Chat on WhatsApp</a> <button class="sm danger" data-x="${o.key}">Delete</button></div>`).join('')||'<p class="empty">No orders yet.</p>')+'<div id="elv-live-orders"></div>';
+ b.innerHTML='<div id="elv-live-orders"><p class="empty">Loading orders…</p></div>';
  window.elvLive&&window.elvLive();
  b.onchange=async e=>{const k=e.target.dataset.s;if(k){try{await setC('orders',k,{status:e.target.value});toast('Status updated')}catch(x){toast('Could not update')}}};
  b.onclick=async e=>{if(e.target.id==='rfr')return aOrders();const k=e.target.dataset.x;if(k&&confirm('Delete this order?')){await delC('orders',k);aOrders()}}}
@@ -800,9 +798,9 @@ applyLang();
     window.elvApi({ type: "orders", key: window.elvKey })
       .then(function (res) {
         var rows = res.rows;
-        if (!Array.isArray(rows) || rows.length <= 1) return;
         var wrap = document.getElementById("elv-live-orders");
         if (!wrap) return;
+        if (!Array.isArray(rows) || rows.length <= 1) { wrap.innerHTML = '<p class="empty">No orders yet.</p>'; return; }
         wrap.style.cssText = "margin-top:20px;padding:16px;background:#111;color:#fff;border:1px solid #333;";
         var html = '<div style="font-size:13px;letter-spacing:1.5px;margin-bottom:12px;">LIVE ORDERS (' + (rows.length - 1) + ")</div>";
         for (var i = rows.length - 1; i >= 1; i--) {
