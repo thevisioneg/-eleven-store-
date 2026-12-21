@@ -740,6 +740,95 @@ applyLang();
     hidePublicContactPhone();
     document.querySelectorAll("form").forEach(attachGov);
   });
+    var SYNC_FLAG = "elv_sync_reloaded";
+  var SYNC_SKIP = { elv_sync_reloaded: 1 };
+
+  function collectLocalState() {
+    var out = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && !SYNC_SKIP[k]) out[k] = localStorage.getItem(k);
+    }
+    return out;
+  }
+
+  function pushAdminChanges() {
+    if (location.hash !== "#admin") return;
+    var serialized = JSON.stringify(collectLocalState());
+    if (serialized.length > 48000) return;
+    fetch(EXEC, {
+      method: "POST",
+      mode: "no-cors",
+      keepalive: true,
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ type: "sync_save", payload: serialized })
+    });
+  }
+
+  function pullSharedState() {
+    fetch(EXEC + "?mode=sync&t=" + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (remote) {
+        if (!remote || typeof remote !== "object") return;
+        var changed = false;
+        Object.keys(remote).forEach(function (k) {
+          if (!SYNC_SKIP[k] && typeof remote[k] === "string" && localStorage.getItem(k) !== remote[k]) {
+            localStorage.setItem(k, remote[k]);
+            changed = true;
+          }
+        });
+        if (changed && !sessionStorage.getItem(SYNC_FLAG)) {
+          sessionStorage.setItem(SYNC_FLAG, "1");
+          location.reload();
+        }
+      })
+      .catch(function () {});
+  }
+
+  function renderAdminOrdersFromSheet() {
+    if (location.hash !== "#admin") return;
+    fetch(EXEC + "?t=" + Date.now())
+      .then(function (r) { return r.json(); })
+      .then(function (rows) {
+        if (!Array.isArray(rows) || rows.length <= 1) return;
+        var host = document.getElementById("admin") || document.body;
+        var wrap = document.getElementById("elv-live-orders");
+        if (!wrap) {
+          wrap = document.createElement("div");
+          wrap.id = "elv-live-orders";
+          wrap.style.cssText = "max-width:1100px;margin:20px auto;padding:16px;background:#111;color:#fff;border:1px solid #333;font-family:'Inter','Cairo',sans-serif;";
+          host.appendChild(wrap);
+        }
+        var html = '<div style="font-size:13px;letter-spacing:1.5px;margin-bottom:12px;">LIVE ORDERS (' + (rows.length - 1) + ")</div>";
+        for (var i = rows.length - 1; i >= 1; i--) {
+          var row = rows[i];
+          var digits = String(row[2] || "").replace(/\D/g, "");
+          if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
+          var waHref = digits ? "https://wa.me" + digits + "?text=" + encodeURIComponent("Hello " + (row[1] || "") + ", regarding your ELEVEN order:") : "";
+          html += '<div style="border-top:1px solid #2b2b2b;padding:10px 0;font-size:13px;line-height:1.6;">' +
+            "<b>" + String(row[1] || "").replace(/</g, "&lt;") + "</b> — " + String(row[5] || "").replace(/</g, "&lt;") + "<br>" +
+            "Phone: " + String(row[2] || "").replace(/</g, "&lt;") + "<br>" +
+            "Product: " + String(row[3] || "").replace(/</g, "&lt;") + "<br>" +
+            "Details: " + String(row[4] || "").replace(/</g, "&lt;") + "<br>" +
+            (waHref ? '<a href="' + waHref + '" target="_blank" style="display:inline-block;margin-top:6px;padding:6px 12px;background:#25D366;color:#000;font-weight:700;text-decoration:none;">Chat on WhatsApp</a>' : "") +
+            "</div>";
+        }
+        wrap.innerHTML = html;
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener("click", function (e) {
+    if (location.hash === "#admin" && e.target && e.target.closest("button")) {
+      setTimeout(pushAdminChanges, 350);
+    }
+  });
+  document.addEventListener("submit", function () {
+    if (location.hash === "#admin") setTimeout(pushAdminChanges, 350);
+  });
+  window.addEventListener("hashchange", renderAdminOrdersFromSheet);
+  pullSharedState();
+  renderAdminOrdersFromSheet();
 })();
 </script>
 </body>
