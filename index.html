@@ -758,3 +758,59 @@ window.addEventListener("load", function () {
   }, true);
 })();
 </script>
+<script>
+(function () {
+  var KEY = "elv_gov_orders";
+  function readMap() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  }
+  function saveMap(m) {
+    try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {}
+  }
+
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || f.closest("#admin")) return;
+    var govEl = f.querySelector("select[name='elv_gov']") || document.querySelector("select[name='elv_gov']");
+    if (!govEl || !govEl.value) return;
+    var gov = govEl.value;
+    var ship = (gov === "Cairo" || gov === "Giza") ? 80 : 100;
+    var scope = f.parentElement || document.body;
+    var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
+    var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
+    var phoneEl = f.querySelector("input[type='tel'], input[name*='phone' i], input[placeholder*='phone' i]");
+    var phoneKey = phoneEl ? phoneEl.value.replace(/\D/g, "") : "last";
+    var m = readMap();
+    m[phoneKey || "last"] = { gov: gov, ship: ship, total: sub + ship };
+    m.last = m[phoneKey || "last"];
+    saveMap(m);
+  }, true);
+
+  function showInOwnerCards() {
+    if (location.hash !== "#admin") return;
+    var m = readMap();
+    document.querySelectorAll("button").forEach(function (btn) {
+      if (!/delete/i.test(btn.textContent.trim())) return;
+      var card = btn.parentElement;
+      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
+        card = card.parentElement;
+      }
+      if (!card || card === document.body || card.querySelector(".elv-owner-gov")) return;
+      var pm = (card.innerText || "").match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
+      var key = pm ? pm[1].replace(/\D/g, "") : "last";
+      var info = m[key] || m.last;
+      if (!info) return;
+      var box = document.createElement("div");
+      box.className = "elv-owner-gov";
+      box.style.cssText = "font-size:13px;line-height:1.7;margin:8px 0;color:#e5e5e5;";
+      box.innerHTML =
+        "Governorate: " + info.gov + "<br>" +
+        "Shipping: " + info.ship + " EGP<br>" +
+        "<b>Final Total (with shipping): " + info.total + " EGP</b>";
+      btn.parentElement.insertBefore(box, btn);
+    });
+  }
+  setInterval(showInOwnerCards, 900);
+  showInOwnerCards();
+})();
+</script>
