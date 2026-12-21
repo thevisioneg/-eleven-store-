@@ -553,9 +553,12 @@ applyLang();
     return 0;
   }
 
-  function mountGovOnce(f) {
+  function attachGov(f) {
     if (!f || location.hash === "#admin" || f.closest("#admin") || f.closest("#dr")) return;
-    if (f.querySelector("select[name='elv_gov']")) return;
+    if (f._elvRefresh) {
+      f._elvRefresh();
+      return;
+    }
     var txt = (f.innerText || "").toLowerCase();
     if (!/address|checkout|place order|confirm|phone|العنوان|تأكيد/.test(txt)) return;
 
@@ -565,10 +568,9 @@ applyLang();
     sel.style.cssText = "width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;background:#fff;color:#111;box-sizing:border-box;font-family:inherit;";
 
     var sum = document.createElement("div");
-    sum.className = "elv-ship-sum";
     sum.style.cssText = "font-size:13px;padding:8px 0;line-height:1.7;border-top:1px solid #e5e5e5;margin-top:6px;";
 
-    function fillOptions() {
+    function fill() {
       var cur = sel.value;
       var ar = isAr();
       sel.innerHTML = '<option value="">' + (ar ? "اختر المحافظة" : "Select Governorate") + "</option>" +
@@ -578,7 +580,7 @@ applyLang();
       sel.value = cur;
     }
 
-    function updateSum() {
+    function update() {
       var ar = isAr();
       var scope = f.parentElement || document.body;
       var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*(?:EGP|جنيه)/gi) || [];
@@ -591,61 +593,64 @@ applyLang();
         (ar ? "الإجمالي النهائي: " : "Total: ") + "<b>" + (sub + fee) + unit + "</b>";
     }
 
-    fillOptions();
-    sel.addEventListener("change", updateSum);
+    fill();
+    sel.addEventListener("change", update);
     var btn = f.querySelector("button[type='submit'],button");
     f.insertBefore(sel, btn || f.firstChild);
     f.insertBefore(sum, btn || null);
-    updateSum();
-    f._elvSync = function () { fillOptions(); updateSum(); };
+    update();
+    f._elvRefresh = function () { fill(); update(); };
   }
 
-  function scanForms() {
-    document.querySelectorAll("form").forEach(function (f) {
-      if (f._elvSync) f._elvSync();
-      else mountGovOnce(f);
-    });
-  }
-
-  new MutationObserver(function (muts) {
-    for (var i = 0; i < muts.length; i++) {
-      if (muts[i].addedNodes && muts[i].addedNodes.length) {
-        scanForms();
-        break;
-      }
-    }
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["lang", "dir"] });
+  document.addEventListener("focusin", function (e) {
+    if (e.target && e.target.form) attachGov(e.target.form);
+  });
+  document.addEventListener("click", function () {
+    setTimeout(function () {
+      document.querySelectorAll("form").forEach(attachGov);
+    }, 50);
+  });
 
   document.addEventListener("submit", function (e) {
     var f = e.target;
     if (!f || f.closest("#admin")) return;
-    var vals = Array.prototype.map.call(f.querySelectorAll("input,textarea"), function (x) {
-      return (x.value || "").trim();
-    }).filter(Boolean);
+    var fields = Array.prototype.slice.call(f.querySelectorAll("input,textarea"));
+    var name = "";
+    var phone = "";
+    var email = "";
+    var rest = [];
+    fields.forEach(function (x) {
+      var v = (x.value || "").trim();
+      if (!v) return;
+      var hint = ((x.name || "") + " " + (x.placeholder || "") + " " + (x.type || "")).toLowerCase();
+      if (!email && (x.type === "email" || /@/.test(v))) email = v;
+      else if (!phone && (x.type === "tel" || /phone|tel|موبايل|تليفون/.test(hint))) phone = v;
+      else if (!name && /name|الاسم/.test(hint)) name = v;
+      else rest.push(v);
+    });
     var sel = f.querySelector("select[name='elv_gov']");
     var gov = sel ? sel.value : "";
     var fee = govFee(gov);
     var scope = f.parentElement || document.body;
     var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*(?:EGP|جنيه)/gi) || [];
     var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
-    var email = vals.find(function (v) { return /@/.test(v); }) || "";
-    var body = JSON.stringify({
+    var payload = JSON.stringify({
       Date: new Date().toLocaleString("en-US"),
-      Name: vals[0] || "",
-      Phone: vals[1] || "",
+      Name: name || rest.shift() || "",
+      Phone: phone || rest.shift() || "",
       Product: gov ? "Order (" + gov + ")" : "Order Request",
-      Details: (gov ? ["Gov: " + gov, "Shipping: " + fee + " EGP"] : []).concat(vals.slice(2)).join(" | "),
+      Details: (gov ? ["Gov: " + gov, "Shipping: " + fee + " EGP"] : []).concat(email ? [email] : [], rest).join(" | "),
       Total: gov ? (sub + fee) + " EGP" : "",
       email: email
     });
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(EXEC, new Blob([body], { type: "text/plain;charset=utf-8" }));
-    } else {
-      fetch(EXEC, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body });
-    }
+    fetch(EXEC, {
+      method: "POST",
+      mode: "no-cors",
+      keepalive: true,
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: payload
+    });
   }, true);
-
-  window.addEventListener("load", scanForms);
 })();
 </script>
 </body>
