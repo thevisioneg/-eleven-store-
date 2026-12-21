@@ -883,3 +883,70 @@ window.addEventListener("load", function () {
   translateOrderUI();
 })();
 </script>
+<script>
+(function () {
+  var KEY = "elv_owner_gov_map";
+  function read() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  }
+  function write(obj) {
+    try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+  function saveCurrentGov(root) {
+    var sel = (root && root.querySelector && root.querySelector("select[name='elv_gov']")) || document.querySelector("select[name='elv_gov']");
+    if (!sel || !sel.value) return;
+    var gov = sel.value;
+    var ship = (gov === "Cairo" || gov === "Giza") ? 80 : 100;
+    var scope = (root && root.parentElement) || sel.closest("form") || document.body;
+    var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*(?:EGP|جنيه)/gi) || [];
+    var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
+    var phoneEl = (scope.querySelector && scope.querySelector("input[type='tel'], input[name*='phone' i], input[placeholder*='phone' i]")) || document.querySelector("input[type='tel'], input[name*='phone' i], input[placeholder*='phone' i]");
+    var phone = phoneEl ? phoneEl.value.replace(/\D/g, "") : "";
+    var data = read();
+    var entry = { gov: gov, ship: ship, total: sub + ship };
+    if (phone) data[phone] = entry;
+    data.last = entry;
+    write(data);
+  }
+
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.name === "elv_gov") saveCurrentGov(e.target.form || document);
+  }, true);
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.closest && e.target.closest("button")) saveCurrentGov(e.target.closest("form") || document);
+  }, true);
+  document.addEventListener("submit", function (e) {
+    saveCurrentGov(e.target || document);
+  }, true);
+
+  function renderOwnerGov() {
+    if (location.hash !== "#admin") return;
+    var data = read();
+    document.querySelectorAll("button").forEach(function (btn) {
+      if (!/delete/i.test(btn.textContent.trim())) return;
+      var card = btn.parentElement;
+      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
+        card = card.parentElement;
+      }
+      if (!card || card === document.body) return;
+      var pm = (card.innerText || "").match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
+      var key = pm ? pm[1].replace(/\D/g, "") : "";
+      var info = (key && data[key]) || data.last;
+      if (!info) return;
+      var el = card.querySelector(".elv-gov-line");
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "elv-gov-line";
+        el.style.cssText = "font-size:13px;line-height:1.7;margin:8px 0;color:#fff;";
+        btn.parentElement.insertBefore(el, btn);
+      }
+      el.innerHTML =
+        "Governorate: <b>" + info.gov + "</b><br>" +
+        "Shipping: " + info.ship + " EGP<br>" +
+        "Total with shipping: <b>" + info.total + " EGP</b>";
+    });
+  }
+  setInterval(renderOwnerGov, 800);
+  renderOwnerGov();
+})();
+</script>
