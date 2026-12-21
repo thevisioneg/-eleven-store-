@@ -814,3 +814,72 @@ window.addEventListener("load", function () {
   showInOwnerCards();
 })();
 </script>
+<script>
+(function () {
+  var GOV_AR = {
+    "Cairo": "القاهرة",
+    "Giza": "الجيزة",
+    "Alexandria": "الإسكندرية",
+    "Qalyubia": "القليوبية",
+    "Dakahlia": "الدقهلية",
+    "Sharqia": "الشرقية",
+    "Gharbia": "الغربية",
+    "Monufia": "المنوفية",
+    "Beheira": "البحيرة",
+    "Kafr El Sheikh": "كفر الشيخ",
+    "Damietta": "دمياط",
+    "Port Said": "بورسعيد",
+    "Ismailia": "الإسماعيلية",
+    "Suez": "السويس",
+    "Fayoum": "الفيوم",
+    "Beni Suef": "بني سويف",
+    "Minya": "المنيا",
+    "Assiut": "أسيوط",
+    "Sohag": "سوهاج",
+    "Qena": "قنا",
+    "Luxor": "الأقصر",
+    "Aswan": "أسوان",
+    "Red Sea": "البحر الأحمر",
+    "New Valley": "الوادي الجديد",
+    "Matrouh": "مطروح",
+    "North Sinai": "شمال سيناء",
+    "South Sinai": "جنوب سيناء"
+  };
+
+  function translateOrderUI() {
+    if (location.hash === "#admin") return;
+    var isAr = document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
+    document.querySelectorAll("select[name='elv_gov'] option").forEach(function (opt) {
+      if (!opt.value) {
+        opt.textContent = isAr ? "اختر المحافظة" : "Select Governorate";
+        return;
+      }
+      var fee = (opt.value === "Cairo" || opt.value === "Giza") ? 80 : 100;
+      opt.textContent = isAr
+        ? (GOV_AR[opt.value] || opt.value) + " — " + fee + " جنيه"
+        : opt.value + " — " + fee + " EGP";
+    });
+    document.querySelectorAll("div").forEach(function (el) {
+      if (el.closest("#admin")) return;
+      var h = el.innerHTML || "";
+      if (isAr && /Subtotal:/.test(h) && /Shipping/.test(h)) {
+        el.innerHTML = h
+          .replace(/Subtotal:/g, "المجموع الفرعي:")
+          .replace(/Shipping/g, "الشحن")
+          .replace(/Select governorate/g, "اختر المحافظة")
+          .replace(/Total:/g, "الإجمالي النهائي:")
+          .replace(/EGP/g, "جنيه");
+      } else if (!isAr && /المجموع الفرعي:/.test(h)) {
+        el.innerHTML = h
+          .replace(/المجموع الفرعي:/g, "Subtotal:")
+          .replace(/الشحن/g, "Shipping")
+          .replace(/اختر المحافظة/g, "Select governorate")
+          .replace(/الإجمالي النهائي:/g, "Total:")
+          .replace(/جنيه/g, "EGP");
+      }
+    });
+  }
+  setInterval(translateOrderUI, 700);
+  translateOrderUI();
+})();
+</script>
