@@ -524,7 +524,7 @@ applyLang();
   </script>
 <script>
 (function () {
-  var EXEC = "https://google.com";
+  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
   var GOVS = [
     ["Cairo", "القاهرة", 80], ["Giza", "الجيزة", 80],
     ["Alexandria", "الإسكندرية", 100], ["Qalyubia", "القليوبية", 100],
@@ -551,6 +551,57 @@ applyLang();
       if (GOVS[i][0] === val) return GOVS[i][2];
     }
     return 0;
+  }
+
+  function findPhoneInput(f) {
+    var inputs = f.querySelectorAll("input");
+    for (var i = 0; i < inputs.length; i++) {
+      var x = inputs[i];
+      var hint = ((x.name || "") + " " + (x.id || "") + " " + (x.placeholder || "") + " " + (x.type || "")).toLowerCase();
+      if (x.type === "tel" || /phone|tel|mobile|موبايل|تليفون|هاتف/.test(hint)) return x;
+    }
+    return null;
+  }
+
+  function validatePhoneInput(inp) {
+    if (!inp) return true;
+    var digits = (inp.value || "").replace(/\D/g, "");
+    var msgId = "elv-phone-warn";
+    var warn = inp.parentElement ? inp.parentElement.querySelector("." + msgId) : null;
+    if (digits.length === 11) {
+      inp.style.borderColor = "";
+      if (warn) warn.remove();
+      return true;
+    }
+    inp.style.borderColor = "#d93025";
+    if (!warn && inp.parentElement) {
+      warn = document.createElement("div");
+      warn.className = msgId;
+      warn.style.cssText = "color:#d93025;font-size:12px;margin:2px 0 6px;font-weight:600;";
+      inp.insertAdjacentElement("afterend", warn);
+    }
+    if (warn) {
+      warn.textContent = isAr()
+        ? "من فضلك أدخل رقم هاتف مكون من 11 رقمًا بالضبط (الحالي: " + digits.length + ")"
+        : "Please enter an exact 11-digit phone number (currently: " + digits.length + ")";
+    }
+    return false;
+  }
+
+  function hidePublicContactPhone() {
+    if (location.hash === "#admin") return;
+    document.querySelectorAll("a").forEach(function (a) {
+      var href = (a.getAttribute("href") || "").toLowerCase();
+      var txt = (a.textContent || "").trim();
+      if (href.indexOf("wa.me") !== -1 || href.indexOf("whatsapp") !== -1 || href.indexOf("tel:") === 0 || /01001457107/.test(txt)) {
+        a.style.display = "none";
+      }
+    });
+    document.querySelectorAll("p,span,div,li").forEach(function (el) {
+      if (el.children.length === 0 && /01001457107/.test(el.textContent || "")) {
+        el.textContent = (el.textContent || "").replace(/01001457107/g, "").replace(/\s*[-—|•]+\s*$/g, "").trim();
+      }
+    });
   }
 
   function attachGov(f) {
@@ -602,55 +653,77 @@ applyLang();
     f._elvRefresh = function () { fill(); update(); };
   }
 
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "INPUT" || !t.form || t.form.closest("#admin")) return;
+    if (t === findPhoneInput(t.form)) validatePhoneInput(t);
+  });
+
   document.addEventListener("focusin", function (e) {
     if (e.target && e.target.form) attachGov(e.target.form);
   });
+
   document.addEventListener("click", function () {
     setTimeout(function () {
       document.querySelectorAll("form").forEach(attachGov);
-    }, 50);
+      hidePublicContactPhone();
+    }, 60);
   });
 
   document.addEventListener("submit", function (e) {
     var f = e.target;
     if (!f || f.closest("#admin")) return;
-    var fields = Array.prototype.slice.call(f.querySelectorAll("input,textarea"));
+
+    var phoneInp = findPhoneInput(f);
+    if (phoneInp && !validatePhoneInput(phoneInp)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      phoneInp.focus();
+      return;
+    }
+
     var name = "";
-    var phone = "";
+    var phone = phoneInp ? (phoneInp.value || "").replace(/\D/g, "") : "";
     var email = "";
     var rest = [];
-    fields.forEach(function (x) {
+    Array.prototype.forEach.call(f.querySelectorAll("input,textarea"), function (x) {
+      if (x === phoneInp) return;
       var v = (x.value || "").trim();
       if (!v) return;
       var hint = ((x.name || "") + " " + (x.placeholder || "") + " " + (x.type || "")).toLowerCase();
       if (!email && (x.type === "email" || /@/.test(v))) email = v;
-      else if (!phone && (x.type === "tel" || /phone|tel|موبايل|تليفون/.test(hint))) phone = v;
       else if (!name && /name|الاسم/.test(hint)) name = v;
       else rest.push(v);
     });
+
     var sel = f.querySelector("select[name='elv_gov']");
     var gov = sel ? sel.value : "";
     var fee = govFee(gov);
     var scope = f.parentElement || document.body;
     var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*(?:EGP|جنيه)/gi) || [];
     var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
-    var payload = JSON.stringify({
-      Date: new Date().toLocaleString("en-US"),
-      Name: name || rest.shift() || "",
-      Phone: phone || rest.shift() || "",
-      Product: gov ? "Order (" + gov + ")" : "Order Request",
-      Details: (gov ? ["Gov: " + gov, "Shipping: " + fee + " EGP"] : []).concat(email ? [email] : [], rest).join(" | "),
-      Total: gov ? (sub + fee) + " EGP" : "",
-      email: email
-    });
+
     fetch(EXEC, {
       method: "POST",
       mode: "no-cors",
       keepalive: true,
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: payload
+      body: JSON.stringify({
+        Date: new Date().toLocaleString("en-US"),
+        Name: name || rest.shift() || "",
+        Phone: phone,
+        Product: gov ? "Order (" + gov + ")" : "Order Request",
+        Details: (gov ? ["Gov: " + gov, "Shipping: " + fee + " EGP"] : []).concat(email ? [email] : [], rest).join(" | "),
+        Total: gov ? (sub + fee) + " EGP" : "",
+        email: email
+      })
     });
   }, true);
+
+  window.addEventListener("load", function () {
+    hidePublicContactPhone();
+    document.querySelectorAll("form").forEach(attachGov);
+  });
 })();
 </script>
 </body>
