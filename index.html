@@ -524,7 +524,7 @@ applyLang();
   </script>
 <script>
 (function () {
-  var EXEC = "https://script.google.com/macros/library/d/1U0POvDz5pPmw2gjixd651EsP1cwHXG3zCIrbn1ca0LDwVrG6zrnhmqM0/4";
+  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
   var GOVS = [
     ["Cairo", "القاهرة", 80], ["Giza", "الجيزة", 80],
     ["Alexandria", "الإسكندرية", 100], ["Qalyubia", "القليوبية", 100],
@@ -555,12 +555,11 @@ applyLang();
 
   function isContactForm(f) {
     if (!f) return true;
-    if (f.closest("#contact") || f.querySelector("textarea")) return true;
+    if (f.closest("#contact")) return true;
     var txt = (f.innerText || "").toLowerCase();
-    if (/send\s+(message|request)|contact\s+us|تواصل|رسالة/.test(txt) && !/address|العنوان/.test(txt)) {
-      return true;
-    }
-    return false;
+    var hasAddress = /address|delivery|shipping|payment|instapay|cash on|العنوان|الشحن|الدفع/.test(txt);
+    if (hasAddress) return false;
+    return /send\s+(message|request)|contact\s+us|تواصل|رسالة/.test(txt);
   }
 
   function findPhoneInput(f) {
@@ -627,7 +626,7 @@ applyLang();
       return;
     }
     var txt = (f.innerText || "").toLowerCase();
-    if (!/address|checkout|place order|confirm|العنوان|تأكيد/.test(txt)) return;
+    if (!/address|checkout|place order|confirm|delivery|payment|العنوان|تأكيد|الدفع/.test(txt)) return;
 
     var sel = document.createElement("select");
     sel.name = "elv_gov";
