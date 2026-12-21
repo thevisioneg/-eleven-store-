@@ -716,7 +716,7 @@ applyLang();
       var hint = ((x.name || "") + " " + (x.placeholder || "") + " " + (x.type || "")).toLowerCase();
       if (!email && (x.type === "email" || /@/.test(v))) email = v;
       else if (!name && /name|الاسم/.test(hint)) name = v;
-      else rest.push(v);
+      else rest.push(x.name === "address" ? "Address: " + v : x.name === "notes" ? "Notes: " + v : v);
     });
 
     var pay = f.querySelector("select[name='payment']");
@@ -792,6 +792,15 @@ applyLang();
       .catch(function () {});
   }
 
+  function liveDetails(d) {
+    var parts = String(d || "").split(" | ").map(function (x) { return x.replace(/</g, "&lt;"); });
+    var addr = "", rest = [];
+    parts.forEach(function (x) { if (x.indexOf("Address: ") === 0) addr = x.slice(9); else rest.push(x); });
+    // older orders have no label: the address is the last entry
+    if (!addr && rest.length > 1) addr = rest.pop();
+    return "<b>Address: " + (addr || "-") + "</b><br>Details: " + rest.join(" | ");
+  }
+
   function renderAdminOrdersFromSheet() {
     if (location.hash !== "#admin") return;
     if (!window.elvKey) return;
@@ -813,11 +822,23 @@ applyLang();
             "<b>" + String(row[1] || "").replace(/</g, "&lt;") + "</b> — " + String(row[5] || "").replace(/</g, "&lt;") + "<br>" +
             "Phone: " + String(row[2] || "").replace(/</g, "&lt;") + "<br>" +
             "Product: " + String(row[3] || "").replace(/</g, "&lt;") + "<br>" +
-            "Details: " + String(row[4] || "").replace(/</g, "&lt;") + "<br>" +
+            liveDetails(row[4]) + "<br>" +
+            '<select data-st="' + i + '" style="margin:6px 8px 0 0;padding:6px;background:#1c1c1c;color:#fff">' + ["New","Confirmed","Shipped","Delivered","Cancelled"].map(function (x) { return "<option" + (String(row[6] || "New") === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
+            '<button type="button" data-del="' + i + '" style="margin:6px 8px 0 0;padding:6px 12px;background:#b3261e;color:#fff;border:0;font-weight:700">Delete</button>' +
             (waHref ? '<a href="' + waHref + '" target="_blank" style="display:inline-block;margin-top:6px;padding:6px 12px;background:#25D366;color:#000;font-weight:700;text-decoration:none;">Chat on WhatsApp</a>' : "") +
             "</div>";
         }
         wrap.innerHTML = html;
+        function send(type, i, extra) {
+          var body = { type: type, key: window.elvKey, row: +i + 1, match: rows[i].slice(0, 3) };
+          if (extra) body.status = extra;
+          window.elvApi(body).then(function (r) {
+            if (!r.ok) alert("Not saved. Check the new Code.gs is deployed.");
+            renderAdminOrdersFromSheet();
+          }).catch(function () { alert("Could not connect. Try again."); });
+        }
+        wrap.onchange = function (e) { var i = e.target.getAttribute("data-st"); if (i) send("status", i, e.target.value); };
+        wrap.onclick = function (e) { var i = e.target.getAttribute("data-del"); if (i && confirm("Delete this order?")) { e.target.disabled = true; send("delete", i); } };
       })
       .catch(function () {});
   }
