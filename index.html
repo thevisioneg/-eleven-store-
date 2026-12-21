@@ -524,7 +524,7 @@ applyLang();
   </script>
 <script>
 (function () {
-  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
+  var EXEC = "https://script.google.com/macros/library/d/1U0POvDz5pPmw2gjixd651EsP1cwHXG3zCIrbn1ca0LDwVrG6zrnhmqM0/4";
   var GOVS = [
     ["Cairo", "القاهرة", 80], ["Giza", "الجيزة", 80],
     ["Alexandria", "الإسكندرية", 100], ["Qalyubia", "القليوبية", 100],
@@ -553,6 +553,16 @@ applyLang();
     return 0;
   }
 
+  function isContactForm(f) {
+    if (!f) return true;
+    if (f.closest("#contact") || f.querySelector("textarea")) return true;
+    var txt = (f.innerText || "").toLowerCase();
+    if (/send\s+(message|request)|contact\s+us|تواصل|رسالة/.test(txt) && !/address|العنوان/.test(txt)) {
+      return true;
+    }
+    return false;
+  }
+
   function findPhoneInput(f) {
     var inputs = f.querySelectorAll("input");
     for (var i = 0; i < inputs.length; i++) {
@@ -566,8 +576,7 @@ applyLang();
   function validatePhoneInput(inp) {
     if (!inp) return true;
     var digits = (inp.value || "").replace(/\D/g, "");
-    var msgId = "elv-phone-warn";
-    var warn = inp.parentElement ? inp.parentElement.querySelector("." + msgId) : null;
+    var warn = inp.parentElement ? inp.parentElement.querySelector(".elv-phone-warn") : null;
     if (digits.length === 11) {
       inp.style.borderColor = "";
       if (warn) warn.remove();
@@ -576,7 +585,7 @@ applyLang();
     inp.style.borderColor = "#d93025";
     if (!warn && inp.parentElement) {
       warn = document.createElement("div");
-      warn.className = msgId;
+      warn.className = "elv-phone-warn";
       warn.style.cssText = "color:#d93025;font-size:12px;margin:2px 0 6px;font-weight:600;";
       inp.insertAdjacentElement("afterend", warn);
     }
@@ -606,12 +615,19 @@ applyLang();
 
   function attachGov(f) {
     if (!f || location.hash === "#admin" || f.closest("#admin") || f.closest("#dr")) return;
+    if (isContactForm(f)) {
+      var oldSel = f.querySelector("select[name='elv_gov']");
+      var oldSum = f.querySelector(".elv-gov-sum");
+      if (oldSel) oldSel.remove();
+      if (oldSum) oldSum.remove();
+      return;
+    }
     if (f._elvRefresh) {
       f._elvRefresh();
       return;
     }
     var txt = (f.innerText || "").toLowerCase();
-    if (!/address|checkout|place order|confirm|phone|العنوان|تأكيد/.test(txt)) return;
+    if (!/address|checkout|place order|confirm|العنوان|تأكيد/.test(txt)) return;
 
     var sel = document.createElement("select");
     sel.name = "elv_gov";
@@ -619,6 +635,7 @@ applyLang();
     sel.style.cssText = "width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;background:#fff;color:#111;box-sizing:border-box;font-family:inherit;";
 
     var sum = document.createElement("div");
+    sum.className = "elv-gov-sum";
     sum.style.cssText = "font-size:13px;padding:8px 0;line-height:1.7;border-top:1px solid #e5e5e5;margin-top:6px;";
 
     function fill() {
@@ -696,7 +713,7 @@ applyLang();
       else rest.push(v);
     });
 
-    var sel = f.querySelector("select[name='elv_gov']");
+    var sel = !isContactForm(f) ? f.querySelector("select[name='elv_gov']") : null;
     var gov = sel ? sel.value : "";
     var fee = govFee(gov);
     var scope = f.parentElement || document.body;
