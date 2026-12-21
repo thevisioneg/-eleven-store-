@@ -523,431 +523,130 @@ applyLang();
 })();
   </script>
 <script>
-window.addEventListener("load", function () {
-  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
-  var GOVS = [
-    "Cairo","Giza","Alexandria","Qalyubia","Dakahlia","Sharqia",
-    "Gharbia","Monufia","Beheira","Kafr El Sheikh","Damietta",
-    "Port Said","Ismailia","Suez","Fayoum","Beni Suef","Minya",
-    "Assiut","Sohag","Qena","Luxor","Aswan","Red Sea",
-    "New Valley","Matrouh","North Sinai","South Sinai"
-  ];
-  function shipFee(gov) {
-    if (!gov) return 0;
-    return (gov === "Cairo" || gov === "Giza") ? 80 : 100;
-  }
-
-  document.querySelectorAll("p,div,span").forEach(function (el) {
-    if (el.children.length === 0 && /we will contact you soon/i.test(el.textContent)) {
-      el.textContent = el.textContent.replace(/\.?\s*we will contact you soon\.?/gi, "").trim();
-    }
-  });
-
-  document.querySelectorAll("form").forEach(function (f) {
-    if (f.closest("#admin") || f.closest("#dr")) return;
-    f.querySelectorAll("label").forEach(function (lb) {
-      if (lb.textContent.trim().toUpperCase() === "MESSAGE") lb.textContent = "REQUEST";
-    });
-    f.querySelectorAll("button").forEach(function (b) {
-      if (/send\s+message/i.test(b.textContent)) b.textContent = "SEND REQUEST";
-    });
-    f.addEventListener("submit", function () {
-      var ins = Array.prototype.map.call(f.querySelectorAll("input,textarea"), function (x) { return (x.value || "").trim(); });
-      var email = ins.find(function (v) { return /@/.test(v); }) || "";
-      fetch(EXEC, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          Date: new Date().toLocaleString("en-US"),
-          Name: ins[0] || "",
-          Phone: ins[1] || "",
-          Product: "Order Request",
-          Details: ins[2] || "",
-          Total: "",
-          email: email
-        })
-      });
-    });
-  });
-  var ELV_GOVS = [
-    "Cairo","Giza","Alexandria","Qalyubia","Dakahlia","Sharqia",
-    "Gharbia","Monufia","Beheira","Kafr El Sheikh","Damietta",
-    "Port Said","Ismailia","Suez","Fayoum","Beni Suef","Minya",
-    "Assiut","Sohag","Qena","Luxor","Aswan","Red Sea",
-    "New Valley","Matrouh","North Sinai","South Sinai"
-  ];
-  function elvShip(g) {
-    if (!g) return 0;
-    return (g === "Cairo" || g === "Giza") ? 80 : 100;
-  }
-
-  function attachCheckoutGov() {
-    document.querySelectorAll("form").forEach(function (f) {
-      if (f.closest("#admin") || f.closest("#dr") || f.dataset.elvGov) return;
-      var txt = (f.innerText || "").toLowerCase();
-      if (!/address|checkout|place order|confirm/.test(txt)) return;
-      f.dataset.elvGov = "1";
-      var sel = document.createElement("select");
-      sel.name = "elv_gov";
-      sel.required = true;
-      sel.style.cssText = "width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;background:#fff;color:#111;box-sizing:border-box;font-family:inherit;";
-      sel.innerHTML = '<option value="">Select Governorate (المحافظة)</option>' +
-        ELV_GOVS.map(function (g) {
-          return '<option value="' + g + '">' + g + ' — ' + elvShip(g) + ' EGP</option>';
-        }).join("");
-      var sum = document.createElement("div");
-      sum.style.cssText = "font-size:13px;padding:8px 0;line-height:1.7;border-top:1px solid #e5e5e5;margin-top:6px;";
-      var btn = f.querySelector("button[type='submit'],button");
-      f.insertBefore(sel, btn || f.firstChild);
-      f.insertBefore(sum, btn || null);
-      function refreshSum() {
-        var scope = f.parentElement || document.body;
-        var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
-        var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
-        var fee = elvShip(sel.value);
-        sum.innerHTML =
-          "Subtotal: <b>" + sub + " EGP</b><br>" +
-          "Shipping" + (sel.value ? " (" + sel.value + ")" : "") + ": <b>" + (sel.value ? fee + " EGP" : "Select governorate") + "</b><br>" +
-          "Total: <b>" + (sub + fee) + " EGP</b>";
-      }
-      sel.addEventListener("change", refreshSum);
-      refreshSum();
-    });
-  }
-  setInterval(attachCheckoutGov, 700);
-  attachCheckoutGov();
-
-  function addWaToCards() {
-    if (location.hash !== "#admin") return;
-    document.querySelectorAll("button").forEach(function (btn) {
-      if (!/delete/i.test(btn.textContent.trim())) return;
-      var card = btn.parentElement;
-      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
-        card = card.parentElement;
-      }
-      if (!card || card === document.body || card.querySelector(".elv-wa-card")) return;
-      var txt = card.innerText || "";
-      var pm = txt.match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
-      if (!pm) return;
-      var digits = pm[1].replace(/\D/g, "");
-      if (digits.indexOf("0") === 0) digits = "20" + digits.slice(1);
-      var codeMatch = txt.match(/#E\d+/);
-      var msg = encodeURIComponent("Hello, regarding your ELEVEN order " + (codeMatch ? codeMatch[0] : "") + ":");
-      var a = document.createElement("a");
-      a.className = "elv-wa-card";
-      a.href = "https://wa.me" + digits + "?text=" + msg;
-      a.target = "_blank";
-      a.textContent = "Chat on WhatsApp";
-      a.style.cssText = "display:inline-block;margin-left:10px;padding:8px 14px;background:#25D366;color:#000;font-weight:700;font-size:12px;text-decoration:none;vertical-align:middle;";
-      btn.insertAdjacentElement("afterend", a);
-    });
-  }
-  setInterval(addWaToCards, 1000);
-  addWaToCards();
-   if (!document.getElementById("elv-black-footer")) {
-
-    var ft = document.createElement("footer");
-    ft.id = "elv-black-footer";
-    ft.setAttribute("style", "background:#0a0a0a!important;color:#f5f5f5!important;padding:42px 20px;text-align:center;margin-top:48px;font-family:'Inter','Cairo',sans-serif;");
-    ft.innerHTML =
-      '<div style="letter-spacing:5px;font-size:18px;font-weight:700;margin-bottom:10px;background:transparent!important;color:#fff!important;">ELEVEN</div>' +
-      '<p style="max-width:460px;margin:0 auto 18px;font-size:13px;line-height:1.7;color:#bdbdbd!important;background:transparent!important;">Considered leather essentials crafted to stay sharp through every day — quiet design, built to last.</p>' +
-      '<div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12px;letter-spacing:1.2px;margin-bottom:20px;background:transparent!important;">' +
-             '<a href="https://wa.me" target="_blank" style="color:#fff!important;text-decoration:none;">01001457107</a>' +
-        '<a href="https://instagram.com" target="_blank" style="color:#fff!important;text-decoration:none;">@eleven_eg_11</a>' +
-      
-      '</div>' +
-      '<div style="font-size:11px;letter-spacing:2px;color:#7a7a7a!important;background:transparent!important;">EST. 2025 — ELEVEN</div>';
-    document.body.appendChild(ft);
-  }
-    EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
-  function loadSheetOrders() {
-    if (location.hash !== "#admin") return;
-    fetch(EXEC)
-      .then(function (r) { return r.json(); })
-      .then(function (rows) {
-        if (!Array.isArray(rows) || !rows.length) return;
-        var host = document.getElementById("admin") || document.body;
-        var box = document.getElementById("elv-sheet-orders");
-        if (!box) {
-          box = document.createElement("div");
-          box.id = "elv-sheet-orders";
-          box.style.cssText = "position:relative;z-index:9999;margin:24px auto;max-width:1100px;padding:16px;background:#111;color:#fff;border:1px solid #333;overflow-x:auto;font-family:'Inter','Cairo',sans-serif;";
-          host.appendChild(box);
-        }
-        var html = '<h3 style="margin:0 0 12px;font-size:14px;letter-spacing:1.5px;color:#fff;">SHEET ORDERS (' + Math.max(0, rows.length - 1) + ')</h3><table style="width:100%;border-collapse:collapse;font-size:12px;color:#eee;">';
-        rows.forEach(function (row, idx) {
-          var tag = idx === 0 ? "th" : "td";
-          var bg = idx === 0 ? "background:#1f1f1f;color:#fff;" : "";
-          var cells = row.map(function (cell) {
-            return "<" + tag + ' style="border:1px solid #333;padding:8px 10px;text-align:left;vertical-align:top;' + bg + '">' + String(cell == null ? "" : cell).replace(/</g, "&lt;") + "</" + tag + ">";
-          }).join("");
-          var wa = idx === 0
-            ? '<th style="border:1px solid #333;padding:8px 10px;' + bg + '">WhatsApp</th>'
-            : (function () {
-                var d = String(row[2] || "").replace(/\D/g, "");
-                if (d.indexOf("0") === 0) d = "20" + d.slice(1);
-                var m = encodeURIComponent("Hello " + (row[1] || "") + ", regarding your ELEVEN order (" + (row[3] || "") + "):");
-                return '<td style="border:1px solid #333;padding:8px 10px;">' +
-                  (d ? '<a href="https://wa.me' + d + '?text=' + m + '" target="_blank" style="display:inline-block;padding:6px 10px;background:#25D366;color:#000;font-weight:700;text-decoration:none;border-radius:4px;white-space:nowrap;">Chat on WhatsApp</a>' : "-") +
-                  "</td>";
-              })();
-          html += "<tr>" + cells + wa + "</tr>";
-        });
-        box.innerHTML = html + "</table>";
-      })
-      .catch(function () {});
-  }
-  window.addEventListener("hashchange", loadSheetOrders);
-  setInterval(loadSheetOrders, 4000);
-  loadSheetOrders();
-});
-</script>;
-</body>
-</html>
-<script>
 (function () {
-  var EXEC = "https://script.google.com/macros/s/AKfycbyVY51OlrogjPliGIOSCsiHYToJfk6pwhxtE4u7wQZtHhcQ0qPq-_TnRYSyclGtAEdQ/exec";
-  var SL = String.fromCharCode(47);
+  var EXEC = "https://google.com";
+  var GOVS = [
+    ["Cairo", "القاهرة", 80], ["Giza", "الجيزة", 80],
+    ["Alexandria", "الإسكندرية", 100], ["Qalyubia", "القليوبية", 100],
+    ["Dakahlia", "الدقهلية", 100], ["Sharqia", "الشرقية", 100],
+    ["Gharbia", "الغربية", 100], ["Monufia", "المنوفية", 100],
+    ["Beheira", "البحيرة", 100], ["Kafr El Sheikh", "كفر الشيخ", 100],
+    ["Damietta", "دمياط", 100], ["Port Said", "بورسعيد", 100],
+    ["Ismailia", "الإسماعيلية", 100], ["Suez", "السويس", 100],
+    ["Fayoum", "الفيوم", 100], ["Beni Suef", "بني سويف", 100],
+    ["Minya", "المنيا", 100], ["Assiut", "أسيوط", 100],
+    ["Sohag", "سوهاج", 100], ["Qena", "قنا", 100],
+    ["Luxor", "الأقصر", 100], ["Aswan", "أسوان", 100],
+    ["Red Sea", "البحر الأحمر", 100], ["New Valley", "الوادي الجديد", 100],
+    ["Matrouh", "مطروح", 100], ["North Sinai", "شمال سيناء", 100],
+    ["South Sinai", "جنوب سيناء", 100]
+  ];
 
-  setInterval(function () {
-    document.querySelectorAll("a").forEach(function (a) {
-      if (a.href && a.href.indexOf("wa.me") !== -1) {
-        var nums = a.href.split("wa.me")[1] || "";
-        if (nums && nums.charAt(0) !== SL) {
-          a.href = "https:" + SL + SL + "wa.me" + SL + nums;
-        }
-      }
+  function isAr() {
+    return document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
+  }
+
+  function govFee(val) {
+    for (var i = 0; i < GOVS.length; i++) {
+      if (GOVS[i][0] === val) return GOVS[i][2];
+    }
+    return 0;
+  }
+
+  function mountGovOnce(f) {
+    if (!f || location.hash === "#admin" || f.closest("#admin") || f.closest("#dr")) return;
+    if (f.querySelector("select[name='elv_gov']")) return;
+    var txt = (f.innerText || "").toLowerCase();
+    if (!/address|checkout|place order|confirm|phone|العنوان|تأكيد/.test(txt)) return;
+
+    var sel = document.createElement("select");
+    sel.name = "elv_gov";
+    sel.required = true;
+    sel.style.cssText = "width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;background:#fff;color:#111;box-sizing:border-box;font-family:inherit;";
+
+    var sum = document.createElement("div");
+    sum.className = "elv-ship-sum";
+    sum.style.cssText = "font-size:13px;padding:8px 0;line-height:1.7;border-top:1px solid #e5e5e5;margin-top:6px;";
+
+    function fillOptions() {
+      var cur = sel.value;
+      var ar = isAr();
+      sel.innerHTML = '<option value="">' + (ar ? "اختر المحافظة" : "Select Governorate") + "</option>" +
+        GOVS.map(function (g) {
+          return '<option value="' + g[0] + '">' + (ar ? g[1] + " — " + g[2] + " جنيه" : g[0] + " — " + g[2] + " EGP") + "</option>";
+        }).join("");
+      sel.value = cur;
+    }
+
+    function updateSum() {
+      var ar = isAr();
+      var scope = f.parentElement || document.body;
+      var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*(?:EGP|جنيه)/gi) || [];
+      var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
+      var fee = govFee(sel.value);
+      var unit = ar ? " جنيه" : " EGP";
+      sum.innerHTML =
+        (ar ? "المجموع الفرعي: " : "Subtotal: ") + "<b>" + sub + unit + "</b><br>" +
+        (ar ? "الشحن: " : "Shipping: ") + "<b>" + (sel.value ? fee + unit : (ar ? "اختر المحافظة" : "Select governorate")) + "</b><br>" +
+        (ar ? "الإجمالي النهائي: " : "Total: ") + "<b>" + (sub + fee) + unit + "</b>";
+    }
+
+    fillOptions();
+    sel.addEventListener("change", updateSum);
+    var btn = f.querySelector("button[type='submit'],button");
+    f.insertBefore(sel, btn || f.firstChild);
+    f.insertBefore(sum, btn || null);
+    updateSum();
+    f._elvSync = function () { fillOptions(); updateSum(); };
+  }
+
+  function scanForms() {
+    document.querySelectorAll("form").forEach(function (f) {
+      if (f._elvSync) f._elvSync();
+      else mountGovOnce(f);
     });
-    document.querySelectorAll("p,div,span").forEach(function (el) {
-      if (el.children.length === 0 && /we will contact/i.test(el.textContent)) {
-        el.textContent = el.textContent.replace(/[^.!?\n]*we will contact[^.!?\n]*[.!?]?/gi, "").trim();
+  }
+
+  new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      if (muts[i].addedNodes && muts[i].addedNodes.length) {
+        scanForms();
+        break;
       }
-    });
-  }, 500);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["lang", "dir"] });
 
   document.addEventListener("submit", function (e) {
     var f = e.target;
     if (!f || f.closest("#admin")) return;
-    var govEl = f.querySelector("select[name='elv_gov']") || document.querySelector("select[name='elv_gov']");
-    if (!govEl || !govEl.value) return;
-    var gov = govEl.value;
-    var ship = (gov === "Cairo" || gov === "Giza") ? 80 : 100;
-    var scope = f.parentElement || document.body;
-    var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
-    var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
     var vals = Array.prototype.map.call(f.querySelectorAll("input,textarea"), function (x) {
       return (x.value || "").trim();
     }).filter(Boolean);
-    var email = vals.find(function (v) { return /@/.test(v); }) || "";
-    fetch(EXEC, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        Date: new Date().toLocaleString("en-US"),
-        Name: vals[0] || "",
-        Phone: vals[1] || "",
-        Product: "Order (" + gov + ")",
-        Details: ["Gov: " + gov, "Shipping: " + ship + " EGP"].concat(vals.slice(2)).join(" | "),
-        Total: (sub + ship) + " EGP",
-        email: email
-      })
-    });
-  }, true);
-})();
-</script>
-<script>
-(function () {
-  var KEY = "elv_gov_orders";
-  function readMap() {
-    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
-  }
-  function saveMap(m) {
-    try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {}
-  }
-
-  document.addEventListener("submit", function (e) {
-    var f = e.target;
-    if (!f || f.closest("#admin")) return;
-    var govEl = f.querySelector("select[name='elv_gov']") || document.querySelector("select[name='elv_gov']");
-    if (!govEl || !govEl.value) return;
-    var gov = govEl.value;
-    var ship = (gov === "Cairo" || gov === "Giza") ? 80 : 100;
+    var sel = f.querySelector("select[name='elv_gov']");
+    var gov = sel ? sel.value : "";
+    var fee = govFee(gov);
     var scope = f.parentElement || document.body;
-    var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*EGP/gi) || [];
-    var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
-    var phoneEl = f.querySelector("input[type='tel'], input[name*='phone' i], input[placeholder*='phone' i]");
-    var phoneKey = phoneEl ? phoneEl.value.replace(/\D/g, "") : "last";
-    var m = readMap();
-    m[phoneKey || "last"] = { gov: gov, ship: ship, total: sub + ship };
-    m.last = m[phoneKey || "last"];
-    saveMap(m);
-  }, true);
-
-  function showInOwnerCards() {
-    if (location.hash !== "#admin") return;
-    var m = readMap();
-    document.querySelectorAll("button").forEach(function (btn) {
-      if (!/delete/i.test(btn.textContent.trim())) return;
-      var card = btn.parentElement;
-      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
-        card = card.parentElement;
-      }
-      if (!card || card === document.body || card.querySelector(".elv-owner-gov")) return;
-      var pm = (card.innerText || "").match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
-      var key = pm ? pm[1].replace(/\D/g, "") : "last";
-      var info = m[key] || m.last;
-      if (!info) return;
-      var box = document.createElement("div");
-      box.className = "elv-owner-gov";
-      box.style.cssText = "font-size:13px;line-height:1.7;margin:8px 0;color:#e5e5e5;";
-      box.innerHTML =
-        "Governorate: " + info.gov + "<br>" +
-        "Shipping: " + info.ship + " EGP<br>" +
-        "<b>Final Total (with shipping): " + info.total + " EGP</b>";
-      btn.parentElement.insertBefore(box, btn);
-    });
-  }
-  setInterval(showInOwnerCards, 900);
-  showInOwnerCards();
-})();
-</script>
-<script>
-(function () {
-  var GOV_AR = {
-    "Cairo": "القاهرة",
-    "Giza": "الجيزة",
-    "Alexandria": "الإسكندرية",
-    "Qalyubia": "القليوبية",
-    "Dakahlia": "الدقهلية",
-    "Sharqia": "الشرقية",
-    "Gharbia": "الغربية",
-    "Monufia": "المنوفية",
-    "Beheira": "البحيرة",
-    "Kafr El Sheikh": "كفر الشيخ",
-    "Damietta": "دمياط",
-    "Port Said": "بورسعيد",
-    "Ismailia": "الإسماعيلية",
-    "Suez": "السويس",
-    "Fayoum": "الفيوم",
-    "Beni Suef": "بني سويف",
-    "Minya": "المنيا",
-    "Assiut": "أسيوط",
-    "Sohag": "سوهاج",
-    "Qena": "قنا",
-    "Luxor": "الأقصر",
-    "Aswan": "أسوان",
-    "Red Sea": "البحر الأحمر",
-    "New Valley": "الوادي الجديد",
-    "Matrouh": "مطروح",
-    "North Sinai": "شمال سيناء",
-    "South Sinai": "جنوب سيناء"
-  };
-
-  function translateOrderUI() {
-    if (location.hash === "#admin") return;
-    var isAr = document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
-    document.querySelectorAll("select[name='elv_gov'] option").forEach(function (opt) {
-      if (!opt.value) {
-        opt.textContent = isAr ? "اختر المحافظة" : "Select Governorate";
-        return;
-      }
-      var fee = (opt.value === "Cairo" || opt.value === "Giza") ? 80 : 100;
-      opt.textContent = isAr
-        ? (GOV_AR[opt.value] || opt.value) + " — " + fee + " جنيه"
-        : opt.value + " — " + fee + " EGP";
-    });
-    document.querySelectorAll("div").forEach(function (el) {
-      if (el.closest("#admin")) return;
-      var h = el.innerHTML || "";
-      if (isAr && /Subtotal:/.test(h) && /Shipping/.test(h)) {
-        el.innerHTML = h
-          .replace(/Subtotal:/g, "المجموع الفرعي:")
-          .replace(/Shipping/g, "الشحن")
-          .replace(/Select governorate/g, "اختر المحافظة")
-          .replace(/Total:/g, "الإجمالي النهائي:")
-          .replace(/EGP/g, "جنيه");
-      } else if (!isAr && /المجموع الفرعي:/.test(h)) {
-        el.innerHTML = h
-          .replace(/المجموع الفرعي:/g, "Subtotal:")
-          .replace(/الشحن/g, "Shipping")
-          .replace(/اختر المحافظة/g, "Select governorate")
-          .replace(/الإجمالي النهائي:/g, "Total:")
-          .replace(/جنيه/g, "EGP");
-      }
-    });
-  }
-  setInterval(translateOrderUI, 700);
-  translateOrderUI();
-})();
-</script>
-<script>
-(function () {
-  var KEY = "elv_owner_gov_map";
-  function read() {
-    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
-  }
-  function write(obj) {
-    try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch (e) {}
-  }
-  function saveCurrentGov(root) {
-    var sel = (root && root.querySelector && root.querySelector("select[name='elv_gov']")) || document.querySelector("select[name='elv_gov']");
-    if (!sel || !sel.value) return;
-    var gov = sel.value;
-    var ship = (gov === "Cairo" || gov === "Giza") ? 80 : 100;
-    var scope = (root && root.parentElement) || sel.closest("form") || document.body;
     var ms = (scope.innerText || "").match(/(\d[\d,\.]*)\s*(?:EGP|جنيه)/gi) || [];
     var sub = ms.length ? (parseFloat(ms[0].replace(/[^\d\.]/g, "")) || 0) : 0;
-    var phoneEl = (scope.querySelector && scope.querySelector("input[type='tel'], input[name*='phone' i], input[placeholder*='phone' i]")) || document.querySelector("input[type='tel'], input[name*='phone' i], input[placeholder*='phone' i]");
-    var phone = phoneEl ? phoneEl.value.replace(/\D/g, "") : "";
-    var data = read();
-    var entry = { gov: gov, ship: ship, total: sub + ship };
-    if (phone) data[phone] = entry;
-    data.last = entry;
-    write(data);
-  }
-
-  document.addEventListener("change", function (e) {
-    if (e.target && e.target.name === "elv_gov") saveCurrentGov(e.target.form || document);
-  }, true);
-  document.addEventListener("click", function (e) {
-    if (e.target && e.target.closest && e.target.closest("button")) saveCurrentGov(e.target.closest("form") || document);
-  }, true);
-  document.addEventListener("submit", function (e) {
-    saveCurrentGov(e.target || document);
-  }, true);
-
-  function renderOwnerGov() {
-    if (location.hash !== "#admin") return;
-    var data = read();
-    document.querySelectorAll("button").forEach(function (btn) {
-      if (!/delete/i.test(btn.textContent.trim())) return;
-      var card = btn.parentElement;
-      while (card && card !== document.body && !/Phone\s*:/i.test(card.innerText || "")) {
-        card = card.parentElement;
-      }
-      if (!card || card === document.body) return;
-      var pm = (card.innerText || "").match(/Phone\s*:\s*([+\d][\d\s-]{6,})/i);
-      var key = pm ? pm[1].replace(/\D/g, "") : "";
-      var info = (key && data[key]) || data.last;
-      if (!info) return;
-      var el = card.querySelector(".elv-gov-line");
-      if (!el) {
-        el = document.createElement("div");
-        el.className = "elv-gov-line";
-        el.style.cssText = "font-size:13px;line-height:1.7;margin:8px 0;color:#fff;";
-        btn.parentElement.insertBefore(el, btn);
-      }
-      el.innerHTML =
-        "Governorate: <b>" + info.gov + "</b><br>" +
-        "Shipping: " + info.ship + " EGP<br>" +
-        "Total with shipping: <b>" + info.total + " EGP</b>";
+    var email = vals.find(function (v) { return /@/.test(v); }) || "";
+    var body = JSON.stringify({
+      Date: new Date().toLocaleString("en-US"),
+      Name: vals[0] || "",
+      Phone: vals[1] || "",
+      Product: gov ? "Order (" + gov + ")" : "Order Request",
+      Details: (gov ? ["Gov: " + gov, "Shipping: " + fee + " EGP"] : []).concat(vals.slice(2)).join(" | "),
+      Total: gov ? (sub + fee) + " EGP" : "",
+      email: email
     });
-  }
-  setInterval(renderOwnerGov, 800);
-  renderOwnerGov();
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(EXEC, new Blob([body], { type: "text/plain;charset=utf-8" }));
+    } else {
+      fetch(EXEC, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body });
+    }
+  }, true);
+
+  window.addEventListener("load", scanForms);
 })();
 </script>
-<style>#elv-sheet-orders{display:none!important;}</style>
+</body>
+</html>
