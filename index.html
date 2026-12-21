@@ -829,6 +829,93 @@ applyLang();
   window.addEventListener("hashchange", renderAdminOrdersFromSheet);
   pullSharedState();
   renderAdminOrdersFromSheet();
+    var HW_KEY = "elv_homepage_wallets";
+  var HW_DEFAULT = [
+    { name: "Black Wallet", img: "wallet-1.png", link: "#shop" },
+    { name: "Brown Wallet", img: "wallet-2.png", link: "#shop" },
+    { name: "Grey Wallet", img: "wallet-3.png", link: "#shop" }
+  ];
+
+  function readHomeWallets() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(HW_KEY) || "null");
+      if (Array.isArray(saved) && saved.length === 3) return saved;
+    } catch (e) {}
+    return HW_DEFAULT;
+  }
+
+  function applyHomeWallets() {
+    var items = readHomeWallets();
+    var old = document.getElementById("elv-hw-strip");
+    if (location.hash === "#admin") {
+      if (old) old.style.display = "none";
+      return;
+    }
+    if (old) {
+      old.style.display = "flex";
+    } else {
+      var target = document.querySelector("main, section") || document.body.firstElementChild;
+      if (!target) return;
+      old = document.createElement("div");
+      old.id = "elv-hw-strip";
+      old.style.cssText = "display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap;padding:28px 16px;background:#000;";
+      target.insertAdjacentElement("afterend", old);
+    }
+    old.innerHTML = items.map(function (w) {
+      var href = (w.link || "#shop").replace(/"/g, "&quot;");
+      var src = (w.img || "").replace(/"/g, "&quot;");
+      var title = (w.name || "").replace(/</g, "&lt;");
+      return '<a href="' + href + '" style="display:block;width:210px;text-align:center;color:#fff;text-decoration:none;font-family:\'Inter\',\'Cairo\',sans-serif;">' +
+        '<img src="' + src + '" alt="' + title + '" style="width:100%;height:145px;object-fit:contain;background:#000;display:block;">' +
+        '<div style="font-size:12px;letter-spacing:1.2px;margin-top:6px;color:#ddd;">' + title + "</div>" +
+        "</a>";
+    }).join("");
+  }
+
+  function renderHomeWalletsAdmin() {
+    if (location.hash !== "#admin") return;
+    if (document.getElementById("elv-hw-admin")) return;
+    var host = document.getElementById("admin") || document.body;
+    var items = readHomeWallets();
+    var box = document.createElement("div");
+    box.id = "elv-hw-admin";
+    box.style.cssText = "max-width:1100px;margin:20px auto;padding:16px;background:#111;color:#fff;border:1px solid #333;font-family:'Inter','Cairo',sans-serif;";
+    var st = "width:100%;padding:8px;margin:4px 0 8px;background:#1c1c1c;color:#fff;border:1px solid #3a3a3a;box-sizing:border-box;";
+    box.innerHTML =
+      '<div style="font-size:13px;letter-spacing:1.5px;margin-bottom:12px;">HOMEPAGE WALLETS (LIVE)</div>' +
+      items.map(function (w, i) {
+        return '<div style="border-top:1px solid #2b2b2b;padding-top:10px;margin-top:8px;">' +
+          '<div style="font-size:12px;color:#aaa;margin-bottom:4px;">Slot ' + (i + 1) + "</div>" +
+          '<input data-hw="name" data-i="' + i + '" value="' + (w.name || "").replace(/"/g, "&quot;") + '" placeholder="Wallet Name" style="' + st + '">' +
+          '<input data-hw="img" data-i="' + i + '" value="' + (w.img || "").replace(/"/g, "&quot;") + '" placeholder="Image file or URL (e.g. wallet-1.png)" style="' + st + '">' +
+          '<input data-hw="link" data-i="' + i + '" value="' + (w.link || "#shop").replace(/"/g, "&quot;") + '" placeholder="Link (e.g. #shop)" style="' + st + '">' +
+          "</div>";
+      }).join("") +
+      '<button id="elv-hw-save" type="button" style="padding:10px 18px;margin-top:8px;background:#fff;color:#000;border:0;font-weight:700;cursor:pointer;">SAVE HOMEPAGE WALLETS</button>' +
+      '<span id="elv-hw-status" style="margin-left:12px;font-size:12px;color:#9be7a8;"></span>';
+    host.appendChild(box);
+
+    document.getElementById("elv-hw-save").addEventListener("click", function () {
+      var next = [0, 1, 2].map(function (i) {
+        return {
+          name: box.querySelector('[data-hw="name"][data-i="' + i + '"]').value.trim(),
+          img: box.querySelector('[data-hw="img"][data-i="' + i + '"]').value.trim(),
+          link: box.querySelector('[data-hw="link"][data-i="' + i + '"]').value.trim() || "#shop"
+        };
+      });
+      localStorage.setItem(HW_KEY, JSON.stringify(next));
+      if (typeof pushAdminChanges === "function") pushAdminChanges();
+      applyHomeWallets();
+      document.getElementById("elv-hw-status").textContent = "Saved live to all devices!";
+    });
+  }
+
+  window.addEventListener("hashchange", function () {
+    applyHomeWallets();
+    renderHomeWalletsAdmin();
+  });
+  applyHomeWallets();
+  renderHomeWalletsAdmin();
 })();
 </script>
 </body>
