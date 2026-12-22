@@ -367,7 +367,7 @@ document.querySelectorAll('nav a[href]').forEach(a=>a.onclick=()=>$('#nav').clas
 $('#bg').onclick=()=>$('#nav').classList.toggle('open');
 $('#sbtn').onclick=()=>{$('#sb').classList.toggle('on');$('#si').focus()};
 $('#si').oninput=e=>{q=e.target.value.toLowerCase();renderShop();go('shop')};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-add],[data-buy]');if(!b)return;const id=b.dataset.add||b.dataset.buy,i=cart.find(x=>x.id===id);i?i.n++:cart.push({id,n:1});renderCart();b.dataset.buy?openCk():toast('Added to cart')});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-add],[data-buy]');if(!b)return;const id=b.dataset.add||b.dataset.buy;if((prod(id)||{}).soldOut){toast('Sold out');return}const i=cart.find(x=>x.id===id);i?i.n++:cart.push({id,n:1});renderCart();b.dataset.buy?openCk():toast('Added to cart')});
 /* ---- product page ---- */
 function showProduct(id,keep){
  $('#home').hidden=true;$('#pv').hidden=false;if(!keep)scrollTo(0,0);
@@ -454,6 +454,7 @@ function aProducts(){
  <div><label>NAME</label><input name="name" required value="${esc(p.name)}"></div>
  <div><label>PRICE (${esc(db.settings.currency)})</label><input name="price" type="number" min="0" required value="${esc(p.price)}"></div>
  <div><label>CATEGORY</label><select name="cat">${['Wallets','Card Holders','Accessories'].map(c=>`<option ${c===p.cat?'selected':''}>${c}</option>`).join('')}</select></div>
+ <div class="full"><label><input type="checkbox" name="soldout" ${p.soldOut?'checked':''}> SOLD OUT (customers cannot order it)</label></div>
  <div><label>PLACEHOLDER COLOR (if no photo)</label><select name="color">${Object.keys(COLORS).map(c=>`<option ${c===p.color?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="full"><label>DESCRIPTION</label><textarea name="desc" rows="2">${esc(p.desc)}</textarea></div>
  <div><label>ARABIC NAME (optional)</label><input name="name_ar" dir="rtl" value="${esc(p.name_ar||'')}"></div>
@@ -464,7 +465,7 @@ function aProducts(){
  const drawGal=()=>{$('#gal').innerHTML=pendingImgs.map((u,i)=>`<div style="position:relative"><img src="${u}" alt="" style="width:64px;height:64px;object-fit:contain;background:#222"><button type="button" data-rm="${i}" style="position:absolute;top:0;right:0;border:0;background:#b3261e;color:#fff;cursor:pointer">✕</button></div>`).join('')+`<small>${pendingImgs.length}/5</small>`};drawGal();
  $('#gal').onclick=e=>{const i=e.target.getAttribute('data-rm');if(i!==null){pendingImgs.splice(+i,1);drawGal()}};
  $('#pi').onchange=e=>{[...e.target.files].forEach(f=>{if(pendingImgs.length>=5)return;pendingImgs.push(null);const k=pendingImgs.length-1;readImg(f,480,d=>{pendingImgs[k]=d;pendingImgs=pendingImgs.filter(Boolean);drawGal()})});e.target.value=''};
- $('#pf').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),d={name:f.get('name'),price:+f.get('price'),cat:f.get('cat'),color:f.get('color'),desc:f.get('desc'),name_ar:f.get('name_ar'),desc_ar:f.get('desc_ar')};
+ $('#pf').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),d={name:f.get('name'),price:+f.get('price'),cat:f.get('cat'),color:f.get('color'),desc:f.get('desc'),name_ar:f.get('name_ar'),desc_ar:f.get('desc_ar'),soldOut:f.get('soldout')==='on'};
   if(editId){const x=prod(editId);Object.assign(x,d);x.imgs=pendingImgs.filter(Boolean).slice(0,5);x.img=x.imgs[0]||''}else{const im=pendingImgs.filter(Boolean).slice(0,5);db.products.unshift({id:'p'+Date.now(),...d,imgs:im,img:im[0]||''})}
   editId=null;await saveStore();toast('Saved');aProducts()};
  if(editId)$('#cn').onclick=()=>{editId=null;aProducts()};
@@ -1016,5 +1017,23 @@ document.addEventListener("change", function (e) {
 .elv-th img{width:100%;height:100%;object-fit:contain}
 </style>
 <script>document.addEventListener("click",function(e){var b=e.target.closest("[data-g]"),m=document.getElementById("elv-main");if(b&&m)m.src=b.getAttribute("data-g")});</script>
+<style>.elv-so{display:inline-block;background:#111;color:#fff;font-size:11px;letter-spacing:.2em;padding:4px 10px;margin-bottom:6px}.elv-soldout .ph img,.elv-soldout .ph svg{opacity:.45}[data-so="1"]{opacity:.4;pointer-events:none}</style>
+<script>
+(function(){
+ function mark(){
+  if(typeof db==="undefined"||!db.products)return;
+  db.products.forEach(function(p){
+   document.querySelectorAll('[data-add="'+p.id+'"],[data-buy="'+p.id+'"]').forEach(function(b){
+    if(p.soldOut&&b.dataset.so!=="1"){b.dataset.so="1";b.textContent="SOLD OUT"}
+   });
+   if(p.soldOut)document.querySelectorAll('a[href="#p-'+p.id+'"]').forEach(function(a){
+    var c=a.closest(".card");if(c&&!c.classList.contains("elv-soldout")){c.classList.add("elv-soldout");var t=document.createElement("div");t.className="elv-so";t.textContent="SOLD OUT";var ci=c.querySelector(".ci");if(ci)ci.prepend(t)}
+   });
+  });
+ }
+ new MutationObserver(mark).observe(document.body,{childList:true,subtree:true});
+ mark();
+})();
+</script>
 </body>
 </html>
