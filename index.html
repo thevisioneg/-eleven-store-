@@ -447,7 +447,7 @@ const A=$('#admin'),H3=t=>`<h3 style="font-weight:400;letter-spacing:.2em;margin
 function openAdmin(){A.classList.add('on');document.body.style.overflow='hidden';authed?adminUI():login()}
 function closeAdmin(){A.classList.remove('on');document.body.style.overflow='';history.replaceState(null,'',location.pathname+location.search);renderAll();route()}
 function login(){A.innerHTML=`<div class="login"><h2>OWNER</h2><form id="lf"><input type="password" id="lp" placeholder="Password" autofocus><button class="btn solid" style="margin:0;width:100%">ENTER</button></form><p style="margin-top:20px"><a href="#" id="lx" style="color:var(--metal)">Back to site</a></p></div>`;
- $('#lf').onsubmit=async e=>{e.preventDefault();const pw=$('#lp').value;try{const r=await window.elvApi({type:'orders',key:pw});if(r.ok){window.elvKey=pw;authed=true;adminUI();setTimeout(window.elvMigrate,800)}else{toast('Wrong password');$('#lp').value=''}}catch(x){toast('Could not connect. Try again.')}};
+ $('#lf').onsubmit=async e=>{e.preventDefault();const pw=$('#lp').value;try{const r=await window.elvApi({type:'orders',key:pw});if(r.ok){window.elvKey=pw;authed=true;adminUI();setTimeout(window.elvMigrate,800)}else{toast('Wrong password');$('#lp').value=''}}catch(x){alert('Could not connect.\n\n'+(x&&x.message?x.message:x)+'\n\n(If this says Failed to fetch, open Apps Script > Executions and check the doPost error.)')}};
  $('#lx').onclick=e=>{e.preventDefault();closeAdmin()}}
 function adminUI(){
  const T=[['orders','Orders'],['products','Products'],['hero','Homepage wallets'],['reviews','Reviews'],['messages','Contact list'],['policy','Policy'],['settings','Settings']];
@@ -773,7 +773,11 @@ applyLang();
 
   window.elvApi = function (body) {
     return fetch(EXEC, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json(); });
+      .then(function (r) {
+        return r.text().then(function (t) {
+          try { return JSON.parse(t); } catch (x) { throw new Error("Bad reply from Google Script: " + t.replace(/<[^>]*>/g, " ").trim().slice(0, 120)); }
+        });
+      });
   };
 
   function collectLocalState() {
